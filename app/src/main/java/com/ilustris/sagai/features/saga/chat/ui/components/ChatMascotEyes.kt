@@ -110,5 +110,5 @@ fun ChatMascotEyes(
     }
 }
 
-private val EYES_WIDTH = 96.dp
-private val EYES_HEIGHT = 46.dp
+private val EYES_WIDTH = 77.dp
+private val EYES_HEIGHT = 37.dp
