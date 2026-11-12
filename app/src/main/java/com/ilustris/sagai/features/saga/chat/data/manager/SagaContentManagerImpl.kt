@@ -94,7 +94,6 @@ import com.ilustris.sagai.features.wiki.data.usecase.WikiUseCase
 import com.ilustris.sagai.ui.components.island.ChatIslandService
 import com.ilustris.sagai.ui.components.island.IslandContent
 import com.ilustris.sagai.ui.components.island.LoadingIslandContent
-import com.ilustris.sagai.ui.components.island.ObjectiveIslandContent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -903,15 +902,6 @@ class SagaContentManagerImpl
                     }
             }
 
-        /** Same `messages / loreUpdateLimit` fraction the chat's own progress ring used to
-         * compute — now feeding the objective island's compact progress ring instead. */
-        private suspend fun currentObjectiveProgress(saga: SagaMetadata): Float {
-            if (saga.data.isEnded) return 1f
-            val timeline = saga.getCurrentTimeLine() ?: return 0f
-            val updateLimit = fetchNarrativeRules().loreUpdateLimit
-            return (timeline.messages.size.toFloat() / updateLimit.toFloat()).coerceIn(0f, 1f)
-        }
-
         /**
          * Ambient status only — loading pulse or the current objective. Milestone reveals
          * (Introduction/NewEvent/ChapterFinished/ActFinished) and the mandatory narrative-advance
@@ -939,19 +929,8 @@ class SagaContentManagerImpl
                         LoadingIslandContent(reasoning = reasoning, genre = genre)
                     }
 
-                    else -> {
-                        val objectiveText = saga.getCurrentTimeLine()?.data?.displayObjective()
-                        if (!objectiveText.isNullOrBlank()) {
-                            ObjectiveIslandContent(
-                                titleRes = R.string.current_objective,
-                                objective = objectiveText,
-                                genre = genre,
-                                progress = currentObjectiveProgress(saga),
-                            )
-                        } else {
-                            null
-                        }
-                    }
+                    // The objective now lives on the mascot's eyes in the chat header.
+                    else -> null
                 }
             chatIslandService.setTop(topContent)
             chatIslandService.setBottom(null)

@@ -95,8 +95,13 @@ fun IosStyleMenu(
 }
 
 private fun Alignment.transformOrigin(): TransformOrigin {
-    val originX = if (this == Alignment.TopStart || this == Alignment.BottomStart) 0f else 1f
-    val originY = if (this == Alignment.TopStart || this == Alignment.TopEnd) 0f else 1f
+    val originX =
+        when (this) {
+            Alignment.TopStart, Alignment.BottomStart -> 0f
+            Alignment.TopCenter, Alignment.BottomCenter -> 0.5f
+            else -> 1f
+        }
+    val originY = if (this == Alignment.TopStart || this == Alignment.TopCenter || this == Alignment.TopEnd) 0f else 1f
     return TransformOrigin(originX, originY)
 }
 

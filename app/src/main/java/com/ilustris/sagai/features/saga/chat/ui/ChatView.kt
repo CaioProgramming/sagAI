@@ -128,6 +128,8 @@ import com.ilustris.sagai.features.home.data.model.chapterNumber
 import com.ilustris.sagai.features.home.data.model.flatChapters
 import com.ilustris.sagai.features.home.data.model.flatMessages
 import com.ilustris.sagai.features.home.data.model.getCurrentTimeLine
+import com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone
+import com.ilustris.sagai.features.saga.chat.ui.components.ChatMascotEyes
 import com.ilustris.sagai.features.home.data.model.subtitleActAndChapterOrdinals
 import com.ilustris.sagai.features.home.data.model.toInfo
 import com.ilustris.sagai.features.live.ui.liveSpeakerKey
@@ -1035,6 +1037,16 @@ fun ChatContent(
                                     },
                                 )
                             } else {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                ChatMascotEyes(
+                                    tone =
+                                        content.flatMessages().lastOrNull()?.message?.emotionalTone
+                                            ?: EmotionalTone.NEUTRAL,
+                                    objective = content.getCurrentTimeLine()?.data?.displayObjective(),
+                                    genre = saga.genre,
+                                    isTyping = uiState.inputValue.text.isNotEmpty(),
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
                                 SagaTopBar(
                                     saga.title,
                                     subtitle,
@@ -1064,6 +1076,7 @@ fun ChatContent(
                                         }
                                     },
                                 )
+                                }
                             }
                         }
 
