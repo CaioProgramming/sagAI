@@ -154,10 +154,15 @@ fun BlobMascot(
         // One head half-width in pixels. The outline is drawn edge to edge of its own box, so [FIT]
         // is the headroom the breathing, bobbing and entrance overshoot need before the canvas clips it.
         val unit =
-            min(
-                size.width / (DragonHead.RIGHT - DragonHead.LEFT),
-                size.height / (DragonHead.BOTTOM - DragonHead.TOP),
-            ) * FIT
+            if (eyesOnly) {
+                // No head to frame: the canvas is the strip the eyes live in.
+                min(size.width / EYES_SPAN_X, size.height / EYES_SPAN_Y)
+            } else {
+                min(
+                    size.width / (DragonHead.RIGHT - DragonHead.LEFT),
+                    size.height / (DragonHead.BOTTOM - DragonHead.TOP),
+                ) * FIT
+            }
         val beat = time * expression.tempo
         val landed = entrance.value
         val pressed = poke.value
@@ -183,7 +188,8 @@ fun BlobMascot(
                 x = size.width / 2f +
                     sin(beat * SHAKE_X_SPEED) * unit * SHAKE_X * shake +
                     headGaze.x * unit * HEAD_SHIFT_X,
-                y = size.height / 2f - (DragonHead.TOP + DragonHead.BOTTOM) / 2f * unit +
+                y = size.height / 2f -
+                    (if (eyesOnly) EYES_MID_Y else (DragonHead.TOP + DragonHead.BOTTOM) / 2f) * unit +
                     sin(beat * BOB_SPEED) * unit * BOB +
                     cos(beat * SHAKE_Y_SPEED) * unit * SHAKE_Y * shake +
                     (headGaze.y * HEAD_SHIFT_Y + expression.headDip) * unit +
@@ -522,6 +528,11 @@ private const val NOSE_TWITCH = .007f
 // The dragon breathes, bobs and shakes around its centre, so it cannot be drawn edge to edge —
 // without this headroom the motion pushes it past the canvas and the silhouette clips flat.
 private const val FIT = .86f
+
+// Eyes-only framing, in head units: the strip the eyes span, and where its middle sits.
+private const val EYES_SPAN_X = 2.1f
+private const val EYES_SPAN_Y = 1.0f
+private const val EYES_MID_Y = .07f
 
 private const val BREATH_SPEED = 1.5f
 private const val BREATH_AMOUNT = 0.016f
