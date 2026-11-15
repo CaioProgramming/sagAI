@@ -72,6 +72,9 @@ import kotlin.math.tan
  *   while drawing and repaints without recomposing anything.
  * @param pokeable squashes and widens its eyes when tapped. Off by default because it consumes the
  *   tap: a blob sitting inside a clickable card would swallow the card's click.
+ * @param eyesOnly draws just the eyes, solid in [color], with no head and no nose: the mascot reduced
+ *   to a pair of eyes that still react to the tone. Sized by the same head box, so the caller picks
+ *   a canvas that frames the eyes.
  * @param entranceDelayMillis how long to wait before arriving, for a blob composed at once but
  *   revealed later by a wrapper that fades or assembles it — otherwise the arrival plays out
  *   while it is still invisible and the reader only ever sees it already landed.
@@ -85,6 +88,7 @@ fun BlobMascot(
     animate: Boolean = true,
     pokeable: Boolean = false,
     entranceDelayMillis: Long = 0L,
+    eyesOnly: Boolean = false,
 ) {
     if (expression == null) return
 
@@ -150,10 +154,15 @@ fun BlobMascot(
         // One head half-width in pixels. The outline is drawn edge to edge of its own box, so [FIT]
         // is the headroom the breathing, bobbing and entrance overshoot need before the canvas clips it.
         val unit =
-            min(
-                size.width / (DragonHead.RIGHT - DragonHead.LEFT),
-                size.height / (DragonHead.BOTTOM - DragonHead.TOP),
-            ) * FIT
+            if (eyesOnly) {
+                // No head to frame: the canvas is the strip the eyes live in.
+                min(size.width / EYES_SPAN_X, size.height / EYES_SPAN_Y)
+            } else {
+                min(
+                    size.width / (DragonHead.RIGHT - DragonHead.LEFT),
+                    size.height / (DragonHead.BOTTOM - DragonHead.TOP),
+                ) * FIT
+            }
         val beat = time * expression.tempo
         val landed = entrance.value
         val pressed = poke.value
@@ -179,7 +188,8 @@ fun BlobMascot(
                 x = size.width / 2f +
                     sin(beat * SHAKE_X_SPEED) * unit * SHAKE_X * shake +
                     headGaze.x * unit * HEAD_SHIFT_X,
-                y = size.height / 2f - (DragonHead.TOP + DragonHead.BOTTOM) / 2f * unit +
+                y = size.height / 2f -
+                    (if (eyesOnly) EYES_MID_Y else (DragonHead.TOP + DragonHead.BOTTOM) / 2f) * unit +
                     sin(beat * BOB_SPEED) * unit * BOB +
                     cos(beat * SHAKE_Y_SPEED) * unit * SHAKE_Y * shake +
                     (headGaze.y * HEAD_SHIFT_Y + expression.headDip) * unit +
@@ -199,9 +209,13 @@ fun BlobMascot(
             rotate(degrees = roll * RAD_TO_DEG, pivot = Offset.Zero)
             scale(unit * scaleX, unit * scaleY, Offset.Zero)
         }) {
-            drawPath(head, color, alpha = (landed / FADE_IN_BY).coerceIn(0f, 1f))
-            drawNose(nose, expression, yaw, pitch, beat)
-            drawEyes(expression, yaw, pitch, blink, widen, eye, lidClip, cheekClip)
+            if (eyesOnly) {
+                drawEyes(expression, yaw, pitch, blink, widen, eye, lidClip, cheekClip, color, BlendMode.SrcOver)
+            } else {
+                drawPath(head, color, alpha = (landed / FADE_IN_BY).coerceIn(0f, 1f))
+                drawNose(nose, expression, yaw, pitch, beat)
+                drawEyes(expression, yaw, pitch, blink, widen, eye, lidClip, cheekClip, Color.Black, BlendMode.Clear)
+            }
         }
     }
 }
@@ -285,6 +299,8 @@ private fun DrawScope.drawEyes(
     eye: Path,
     lidClip: Path,
     cheekClip: Path,
+    ink: Color,
+    blend: BlendMode,
 ) {
     listOf(-1, 1).forEach { side ->
         val e = placeEye(side, expression, yaw, pitch, blink, widen)
@@ -303,7 +319,7 @@ private fun DrawScope.drawEyes(
                 // A closed eye: n when smiling, u when serene.
                 val smiling = expression.arc > 0f
                 drawArc(
-                    color = Color.Black,
+                    color = ink,
                     startAngle = if (smiling) ARC_UP_START else ARC_DOWN_START,
                     sweepAngle = ARC_SWEEP,
                     useCenter = false,
@@ -314,7 +330,7 @@ private fun DrawScope.drawEyes(
                         ),
                     size = Size(ex * ARC_RADIUS * 2f, ex * ARC_RADIUS * 2f),
                     style = Stroke(width = ey * ARC_STROKE, cap = StrokeCap.Round),
-                    blendMode = BlendMode.Clear,
+                    blendMode = blend,
                 )
                 return@withTransform
             }
@@ -327,7 +343,7 @@ private fun DrawScope.drawEyes(
                 eye.cubicTo(-ex * 1.02f, ey * .78f, -ex * .50f, ey * 1.45f, ex * .02f, ey * 1.02f)
                 eye.cubicTo(ex * .42f, ey * .70f, ex * .78f, ey * .25f, ex, 0f)
                 eye.close()
-                drawPath(eye, Color.Black, blendMode = BlendMode.Clear)
+                drawPath(eye, ink, blendMode = blend)
             }
             val cheeked: DrawScope.() -> Unit =
                 if (expression.cheek > CLIP_THRESHOLD) {
@@ -512,6 +528,11 @@ private const val NOSE_TWITCH = .007f
 // The dragon breathes, bobs and shakes around its centre, so it cannot be drawn edge to edge —
 // without this headroom the motion pushes it past the canvas and the silhouette clips flat.
 private const val FIT = .86f
+
+// Eyes-only framing, in head units: the strip the eyes span, and where its middle sits.
+private const val EYES_SPAN_X = 2.1f
+private const val EYES_SPAN_Y = 1.0f
+private const val EYES_MID_Y = .07f
 
 private const val BREATH_SPEED = 1.5f
 private const val BREATH_AMOUNT = 0.016f
