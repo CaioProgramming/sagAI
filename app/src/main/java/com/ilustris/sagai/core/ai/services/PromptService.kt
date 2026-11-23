@@ -325,12 +325,19 @@ class PromptServiceImpl
                     .toList()
             val missingVariables = placeholders.filter { it !in variables }
 
+            // Directives and rules are stored flattened above; keep the originals so one rule can
+            // still be dropped at render time (unless an `instructions` override replaced the bucket).
+            val ruleBuckets =
+                mapOf("Directives" to blueprint.directives, "rules" to blueprint.rules)
+                    .filter { (bucket, rules) -> rules.isNotEmpty() && blueprint.instructions?.containsKey(bucket) != true }
+
             return SplitPrompt(
                 blueprintKey = remoteConfigKey,
                 instructionBuckets = buckets,
                 processedTemplate = processedTemplate,
                 sentVariables = variables,
                 missingVariables = missingVariables,
+                ruleBuckets = ruleBuckets,
             )
         }
 

@@ -2,6 +2,7 @@ package com.ilustris.sagai.core.ai.model
 
 import com.ilustris.sagai.core.database.model.AIStats
 import com.ilustris.sagai.core.utils.asMap
+import com.ilustris.sagai.core.utils.toAINormalize
 import com.ilustris.sagai.core.utils.toJsonFormat
 
 /**
@@ -25,15 +26,29 @@ data class SplitPrompt(
     val processedTemplate: String,
     val sentVariables: Map<String, String> = emptyMap(),
     val missingVariables: List<String> = emptyList(),
+    /**
+     * `bucket → (ruleKey → text)` for buckets that [instructionBuckets] already holds flattened to
+     * one string, so a single rule can still be left out when rendering.
+     */
+    private val ruleBuckets: Map<String, Map<String, String>> = emptyMap(),
 ) {
     /**
      * Renders all instruction buckets into a single Markdown-formatted string.
      *
-     * @param excludingRules rule keys to leave out, matched at any depth of the raw buckets (the
-     * rendered form is already flattened to strings, so this can't be done after the fact).
+     * @param excludingRules rule keys to leave out of the output, whether the blueprint stored the
+     * rule as its own bucket or inside a flattened `Directives` / `rules` bucket.
      */
-    fun renderInstructions(excludingRules: Set<String> = emptySet()) =
-        (if (excludingRules.isEmpty()) instructionBuckets else instructionBuckets.withoutRules(excludingRules)).asMap()
+    fun renderInstructions(excludingRules: Set<String> = emptySet()): Map<String, String> {
+        if (excludingRules.isEmpty()) return instructionBuckets.asMap()
+        val kept = instructionBuckets.filterKeys { it !in excludingRules }.toMutableMap()
+        ruleBuckets.forEach { (bucket, rules) ->
+            if (kept.containsKey(bucket)) {
+                val remaining = rules.filterKeys { it !in excludingRules }
+                if (remaining.isEmpty()) kept.remove(bucket) else kept[bucket] = remaining.toAINormalize()
+            }
+        }
+        return kept.asMap()
+    }
 
     /**
      * Converts the split prompt data into [AIStats] for auditing and logging purposes.
@@ -119,11 +134,3 @@ fun SplitPrompt.mergeInstructions(vararg extras: Map<String, Any>): SplitPrompt 
         instructionBuckets = mergeInstructionBuckets(renderInstructions(), *extras),
     )
 
-/** Deep copy of this instruction map without any entry whose key is in [keys]. */
-internal fun Map<String, Any>.withoutRules(keys: Set<String>): Map<String, Any> =
-    entries
-        .filter { it.key !in keys }
-        .associate { (key, value) ->
-            @Suppress("UNCHECKED_CAST")
-            key to ((value as? Map<String, Any>)?.withoutRules(keys) ?: value)
-        }
