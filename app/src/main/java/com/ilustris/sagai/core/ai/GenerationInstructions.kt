@@ -1,5 +1,6 @@
 package com.ilustris.sagai.core.ai
 
+import com.google.gson.JsonObject
 import com.ilustris.sagai.core.ai.model.AudioAttachment
 import com.ilustris.sagai.core.ai.model.ImageReference
 import com.ilustris.sagai.core.ai.model.SplitPrompt
@@ -111,6 +112,7 @@ fun PreparedGenerationInstructions.toSyncParams(
     thinkingLevel: String?,
     onGuardrailBlock: (suspend (GuardrailsException) -> Unit)? = null,
     audio: AudioAttachment? = null,
+    responseSchema: JsonObject? = null,
 ): GeminiSyncGenerationParams =
     GeminiSyncGenerationParams(
         model = model,
@@ -126,6 +128,7 @@ fun PreparedGenerationInstructions.toSyncParams(
         promptForFailureLog = taskPrompt,
         onGuardrailBlock = onGuardrailBlock,
         audio = audio,
+        responseSchema = responseSchema,
     )
 
 fun PreparedGenerationInstructions.toStreamingParams(

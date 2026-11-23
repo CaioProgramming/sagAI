@@ -1,5 +1,6 @@
 package com.ilustris.sagai.core.ai
 
+import com.google.gson.JsonObject
 import com.ilustris.sagai.core.ai.model.AudioAttachment
 import com.ilustris.sagai.core.ai.model.GeminiUsageMetadata
 import com.ilustris.sagai.core.ai.model.ImageReference
@@ -38,6 +39,8 @@ data class GeminiSyncGenerationParams(
     val onGuardrailBlock: (suspend (GuardrailsException) -> Unit)? = null,
     /** Inline audio (a voice turn). Dropped for models that can't take audio input. */
     val audio: AudioAttachment? = null,
+    /** Output schema for calls that opt in; null keeps the plain-text request. */
+    val responseSchema: JsonObject? = null,
 )
 
 data class GeminiStreamingGenerationParams(

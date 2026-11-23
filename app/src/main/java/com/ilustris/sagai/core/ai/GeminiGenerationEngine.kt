@@ -490,6 +490,7 @@ internal fun GeminiAIClient.buildGenerationAssembly(params: GeminiSyncGeneration
         // A rotation can land on a model that can't hear; the caller already transcribed up front
         // when the tier's first pick couldn't, so dropping it here only affects a mid-request fallback.
         audio(params.audio?.takeIf { modelCatalog.supportsAudioInput(params.model) })
+        responseSchema(params.responseSchema)
         generation(params.requirement, params.temperatureRandomness)
         thinking(modelCatalog.thinkingConfig(params.model, params.thinkingLevel))
         if (!params.includeSystemInFullPrompt) {

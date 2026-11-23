@@ -1,5 +1,6 @@
 package com.ilustris.sagai.core.ai.model
 
+import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 
 /**
@@ -37,6 +38,9 @@ data class GeminiGenerationConfig(
     val temperature: Float? = null,
     @SerializedName("response_mime_type")
     val responseMimeType: String? = null,
+    /** Constrains the output to this OpenAPI-subset schema. Only sent when a call opts in. */
+    @SerializedName("responseSchema")
+    val responseSchema: JsonObject? = null,
     @SerializedName("thinkingConfig")
     val thinkingConfig: GeminiThinkingConfig? = null,
 )

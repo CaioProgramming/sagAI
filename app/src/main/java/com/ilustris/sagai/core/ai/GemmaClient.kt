@@ -1,5 +1,6 @@
 package com.ilustris.sagai.core.ai
 
+import com.google.gson.JsonObject
 import com.ilustris.sagai.core.ai.local.LocalAiConfig
 import com.ilustris.sagai.core.ai.local.LocalAiConfigLoader
 import com.ilustris.sagai.core.ai.local.LocalAiEligibility
@@ -146,6 +147,8 @@ class GemmaClient
             logEnabled: Boolean = true,
             audio: AudioAttachment? = null,
             thinkingLevelOverride: String? = null,
+            /** Opt-in JSON output schema (see [GeminiRequestBuilder.responseSchema]). Null keeps plain-text output. */
+            responseSchema: JsonObject? = null,
         ): T? =
             withContext(Dispatchers.IO) {
                 checkSafety(userInteraction, promptSplit.processedTemplate)
@@ -171,6 +174,7 @@ class GemmaClient
                             sideEffectService.emit(SideEffect.GuardrailBlock(it.status))
                         },
                         audio = audio,
+                        responseSchema = responseSchema,
                     )
                 executeSyncGenerationWithLocalFallback(
                     params = params,
