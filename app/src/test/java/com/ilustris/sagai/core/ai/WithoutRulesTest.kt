@@ -1,5 +1,7 @@
 package com.ilustris.sagai.core.ai
 
+import com.ilustris.sagai.core.ai.model.SplitPrompt
+import com.ilustris.sagai.core.ai.model.withoutRules
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -23,5 +25,19 @@ class WithoutRulesTest {
             ),
             result,
         )
+    }
+
+    @Test
+    fun `rendering drops the rules before the buckets are flattened to text`() {
+        val prompt =
+            SplitPrompt(
+                instructionBuckets = mapOf("rules" to mapOf("MARKDOWN_FENCING" to "fence", "ERROR_HANDLING" to "null error")),
+                processedTemplate = "",
+            )
+
+        val rendered = prompt.renderInstructions(excludingRules = setOf("MARKDOWN_FENCING"))
+
+        assertEquals(false, rendered.getValue("rules").contains("MARKDOWN_FENCING"))
+        assertEquals(true, rendered.getValue("rules").contains("ERROR_HANDLING"))
     }
 }

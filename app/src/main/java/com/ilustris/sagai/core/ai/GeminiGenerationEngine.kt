@@ -508,6 +508,7 @@ internal fun GeminiAIClient.buildGenerationAssembly(params: GeminiStreamingGener
         task(params.taskPrompt)
         system(params.systemInstruction)
         references(params.references)
+        responseSchema(params.responseSchema)
         generation(params.requirement, params.temperatureRandomness)
         thinking(modelCatalog.thinkingConfig(params.model, params.thinkingLevel))
         if (!params.includeSystemInFullPrompt) {

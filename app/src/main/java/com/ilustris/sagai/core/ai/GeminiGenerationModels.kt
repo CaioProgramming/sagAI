@@ -67,6 +67,8 @@ data class GeminiStreamingGenerationParams(
     val audit: GeminiGenerationAuditContext,
     val includeSystemInFullPrompt: Boolean = true,
     val onGuardrailBlock: (suspend (GuardrailsException) -> Unit)? = null,
+    /** Output schema for calls that opt in; null keeps the plain-text request. */
+    val responseSchema: JsonObject? = null,
 )
 
 data class GeminiParsedGeneration<T>(

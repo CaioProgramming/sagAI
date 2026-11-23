@@ -289,6 +289,7 @@ class GemmaClient
                         blueprintInstructions = systemInstructions,
                         blueprintKey = aiStats?.blueprintKey ?: blueprintKey,
                         sentVariables = aiStats?.sentVariables.toJsonFormat(),
+                        structuredOutput = true,
                     )
                 emitAll(
                     streamingGenerationFlow<T>(
@@ -335,6 +336,7 @@ class GemmaClient
                         describeOutput = describeOutput,
                         filterOutputFields = filterOutputFields,
                         userInteraction = userInteraction,
+                        structuredOutput = true,
                     )
                 val model = forceModel?.let { modelName(it) } ?: modelName(requirement)
                 emitAll(

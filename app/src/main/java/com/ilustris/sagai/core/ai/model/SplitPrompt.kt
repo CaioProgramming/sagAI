@@ -28,8 +28,12 @@ data class SplitPrompt(
 ) {
     /**
      * Renders all instruction buckets into a single Markdown-formatted string.
+     *
+     * @param excludingRules rule keys to leave out, matched at any depth of the raw buckets (the
+     * rendered form is already flattened to strings, so this can't be done after the fact).
      */
-    fun renderInstructions() = instructionBuckets.asMap()
+    fun renderInstructions(excludingRules: Set<String> = emptySet()) =
+        (if (excludingRules.isEmpty()) instructionBuckets else instructionBuckets.withoutRules(excludingRules)).asMap()
 
     /**
      * Converts the split prompt data into [AIStats] for auditing and logging purposes.
@@ -114,3 +118,12 @@ fun SplitPrompt.mergeInstructions(vararg extras: Map<String, Any>): SplitPrompt 
     copy(
         instructionBuckets = mergeInstructionBuckets(renderInstructions(), *extras),
     )
+
+/** Deep copy of this instruction map without any entry whose key is in [keys]. */
+internal fun Map<String, Any>.withoutRules(keys: Set<String>): Map<String, Any> =
+    entries
+        .filter { it.key !in keys }
+        .associate { (key, value) ->
+            @Suppress("UNCHECKED_CAST")
+            key to ((value as? Map<String, Any>)?.withoutRules(keys) ?: value)
+        }

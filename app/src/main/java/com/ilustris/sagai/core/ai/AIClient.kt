@@ -56,15 +56,6 @@ internal val SYSTEM_MANAGED_FIELDS =
 private val SCHEMA_ENFORCED_RULES =
     setOf("STRUCTURAL_MATCHING", "SCHEMA_MANDATE", "STRICT_TYPE_ENFORCEMENT", "SILENCE", "MARKDOWN_FENCING")
 
-/** Deep copy of this instruction map without any entry whose key is in [keys]. */
-internal fun Map<String, Any>.withoutRules(keys: Set<String>): Map<String, Any> =
-    entries
-        .filter { it.key !in keys }
-        .associate { (key, value) ->
-            @Suppress("UNCHECKED_CAST")
-            key to ((value as? Map<String, Any>)?.withoutRules(keys) ?: value)
-        }
-
 abstract class AIClient(
     protected val remoteConfigService: RemoteConfigService,
     protected val promptService: PromptService,
@@ -156,7 +147,7 @@ abstract class AIClient(
             // The API enforces the shape, so the rules that tell the model to follow a schema
             // "below" (and to fence the JSON, which a JSON mime type makes wrong) only contradict it.
             // Dropped here rather than in Remote Config, which older app versions still read.
-            put("core", config.renderInstructions().withoutRules(SCHEMA_ENFORCED_RULES))
+            put("core", config.renderInstructions(excludingRules = SCHEMA_ENFORCED_RULES))
         } else {
             put("core", config.renderInstructions())
             put("structure", config.processedTemplate)

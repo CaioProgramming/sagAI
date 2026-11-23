@@ -180,6 +180,7 @@ fun PreparedGenerationInstructions.toStreamingParams(
         audit = toAuditContext(),
         includeSystemInFullPrompt = includeSystemInFullPrompt,
         onGuardrailBlock = onGuardrailBlock,
+        responseSchema = responseSchema,
     )
 
 suspend inline fun <reified T> AIClient.prepareFromSplitPrompt(
