@@ -93,8 +93,12 @@ internal inline fun <reified T> parseGenerationJson(
         error("Failed to parse JSON")
     }
     val aiGeneration = parseAIGenerationFromJson<T>(aiOutputGson, cleanedJsonString)
-    aiGeneration.error?.let { generationError ->
-        generationError.type?.let { status -> throw GuardrailsException(status) }
+    // A refusal carries no data. A constrained model can still fill the error object on a healthy
+    // answer (`{"type": "UNKNOWN", "message": "null"}`), so it only counts when there is nothing else.
+    if (aiGeneration.data == null) {
+        aiGeneration.error?.let { generationError ->
+            generationError.type?.let { status -> throw GuardrailsException(status) }
+        }
     }
     return GeminiParsedGeneration(
         data = aiGeneration.data,

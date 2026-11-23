@@ -37,7 +37,7 @@ suspend fun AIClient.prepareFromSplitPrompt(
     structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions {
     val taskPrompt = promptSplit.processedTemplate
-    val responseSchema = responseSchemaFor(structuredOutput, dataType, filterOutputFields)
+    val responseSchema = responseSchemaFor(structuredOutput, dataType, filterOutputFields, includeError = userInteraction)
     val (dataTypeName, outputStructure) =
         buildDataStructure(
             requirement,
@@ -78,7 +78,7 @@ suspend fun AIClient.prepareFromRawPrompt(
     sentVariables: String? = null,
     structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions {
-    val responseSchema = responseSchemaFor(structuredOutput, dataType, filterOutputFields)
+    val responseSchema = responseSchemaFor(structuredOutput, dataType, filterOutputFields, includeError = userInteraction)
     val (dataTypeName, outputStructure) =
         buildDataStructure(
             requirement,
@@ -110,9 +110,10 @@ private fun responseSchemaFor(
     structuredOutput: Boolean,
     dataType: Type,
     filterOutputFields: List<String>,
+    includeError: Boolean,
 ): JsonObject? =
     if (structuredOutput) {
-        buildGeminiResponseSchema(dataType, filterOutputFields + SYSTEM_MANAGED_FIELDS)
+        buildGeminiResponseSchema(dataType, filterOutputFields + SYSTEM_MANAGED_FIELDS, includeError)
     } else {
         null
     }

@@ -26,17 +26,24 @@ import kotlin.reflect.full.primaryConstructor
 fun buildGeminiResponseSchema(
     dataType: Type,
     excludedFields: List<String>,
+    includeError: Boolean = false,
 ): JsonObject? =
     try {
         val data = schemaOf(dataType, excludedFields, mutableSetOf())
-        val error = schemaOf(AIError::class.java, emptyList(), mutableSetOf())
-        if (data == null || error == null) {
+        val error = if (includeError) schemaOf(AIError::class.java, emptyList(), mutableSetOf()) else null
+        if (data == null || (includeError && error == null)) {
             null
         } else {
-            objectSchema(
-                properties = linkedMapOf("data" to data, "error" to error),
-                required = emptyList(),
-            )
+            val properties = linkedMapOf("data" to data)
+            // A constrained model fills every property it is shown, so an optional `error` object
+            // comes back populated on healthy answers and reads as a guardrail block. Only calls
+            // that carry the safety instructions get it, and it is nullable with the rule spelled out.
+            error?.let {
+                it.addProperty("nullable", true)
+                it.addProperty("description", "Null unless the request must be refused. Never fill it on a normal answer.")
+                properties["error"] = it
+            }
+            objectSchema(properties = properties, required = emptyList())
         }
     } catch (e: Exception) {
         null

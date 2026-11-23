@@ -38,12 +38,21 @@ class GeminiResponseSchemaTest {
     private fun props(schema: JsonObject) = schema.getAsJsonObject("properties")
 
     @Test
-    fun `envelope carries data and an optional error`() {
+    fun `envelope is data only unless the call carries safety instructions`() {
         val schema = buildGeminiResponseSchema(Sample::class.java, emptyList())!!
 
         assertEquals("OBJECT", schema.get("type").asString)
         assertTrue(props(schema).has("data"))
-        assertTrue(props(schema).has("error"))
+        assertTrue(!props(schema).has("error"))
+    }
+
+    @Test
+    fun `an interactive call gets a nullable error that is never required`() {
+        val schema = buildGeminiResponseSchema(Sample::class.java, emptyList(), includeError = true)!!
+        val error = props(schema).getAsJsonObject("error")
+
+        assertTrue(error.get("nullable").asBoolean)
+        assertTrue(error.has("description"))
         assertNull(schema.get("required"))
     }
 
