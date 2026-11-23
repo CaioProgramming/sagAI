@@ -18,6 +18,12 @@ data class PreparedGenerationInstructions(
     val auditSystemInstruction: String,
     val blueprintKey: String? = null,
     val sentVariables: String? = null,
+    /**
+     * The `responseSchema` for this call's `AIGeneration` envelope, set when the caller asked for
+     * structured output and the type is expressible in it. When present the structure is no longer
+     * described in the prompt — the API enforces it.
+     */
+    val responseSchema: JsonObject? = null,
 )
 
 suspend fun AIClient.prepareFromSplitPrompt(
@@ -28,12 +34,14 @@ suspend fun AIClient.prepareFromSplitPrompt(
     describeOutput: Boolean,
     filterOutputFields: List<String>,
     userInteraction: Boolean,
+    structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions {
     val taskPrompt = promptSplit.processedTemplate
+    val responseSchema = responseSchemaFor(structuredOutput, dataType, filterOutputFields)
     val (dataTypeName, outputStructure) =
         buildDataStructure(
             requirement,
-            describeOutput,
+            describeOutput && responseSchema == null,
             dataType,
             filterOutputFields,
         )
@@ -53,6 +61,7 @@ suspend fun AIClient.prepareFromSplitPrompt(
         auditSystemInstruction = instructionsMap.toJsonFormat(),
         blueprintKey = promptSplit.blueprintKey,
         sentVariables = promptSplit.sentVariables.toJsonFormat(),
+        responseSchema = responseSchema,
     )
 }
 
@@ -67,11 +76,13 @@ suspend fun AIClient.prepareFromRawPrompt(
     blueprintInstructions: Map<String, Any> = emptyMap(),
     blueprintKey: String? = null,
     sentVariables: String? = null,
+    structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions {
+    val responseSchema = responseSchemaFor(structuredOutput, dataType, filterOutputFields)
     val (dataTypeName, outputStructure) =
         buildDataStructure(
             requirement,
-            describeOutput,
+            describeOutput && responseSchema == null,
             dataType,
             filterOutputFields,
         )
@@ -91,8 +102,20 @@ suspend fun AIClient.prepareFromRawPrompt(
         auditSystemInstruction = instructionsMap.toJsonFormat(),
         blueprintKey = blueprintKey,
         sentVariables = sentVariables,
+        responseSchema = responseSchema,
     )
 }
+
+private fun responseSchemaFor(
+    structuredOutput: Boolean,
+    dataType: Type,
+    filterOutputFields: List<String>,
+): JsonObject? =
+    if (structuredOutput) {
+        buildGeminiResponseSchema(dataType, filterOutputFields + SYSTEM_MANAGED_FIELDS)
+    } else {
+        null
+    }
 
 fun PreparedGenerationInstructions.toAuditContext(): GeminiGenerationAuditContext =
     GeminiGenerationAuditContext(
@@ -112,7 +135,6 @@ fun PreparedGenerationInstructions.toSyncParams(
     thinkingLevel: String?,
     onGuardrailBlock: (suspend (GuardrailsException) -> Unit)? = null,
     audio: AudioAttachment? = null,
-    responseSchema: JsonObject? = null,
 ): GeminiSyncGenerationParams =
     GeminiSyncGenerationParams(
         model = model,
@@ -164,6 +186,7 @@ suspend inline fun <reified T> AIClient.prepareFromSplitPrompt(
     describeOutput: Boolean,
     filterOutputFields: List<String>,
     userInteraction: Boolean,
+    structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions =
     prepareFromSplitPrompt(
         promptSplit = promptSplit,
@@ -173,6 +196,7 @@ suspend inline fun <reified T> AIClient.prepareFromSplitPrompt(
         describeOutput = describeOutput,
         filterOutputFields = filterOutputFields,
         userInteraction = userInteraction,
+        structuredOutput = structuredOutput,
     )
 
 suspend inline fun <reified T> AIClient.prepareFromRawPrompt(
@@ -185,6 +209,7 @@ suspend inline fun <reified T> AIClient.prepareFromRawPrompt(
     blueprintInstructions: Map<String, Any> = emptyMap(),
     blueprintKey: String? = null,
     sentVariables: String? = null,
+    structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions =
     prepareFromRawPrompt(
         taskPrompt = taskPrompt,
@@ -197,4 +222,5 @@ suspend inline fun <reified T> AIClient.prepareFromRawPrompt(
         blueprintInstructions = blueprintInstructions,
         blueprintKey = blueprintKey,
         sentVariables = sentVariables,
+        structuredOutput = structuredOutput,
     )

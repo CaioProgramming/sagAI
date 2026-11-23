@@ -288,6 +288,7 @@ class ReasoningSynthesizerService
                     describeOutput = describeOutput,
                     filterOutputFields = filterOutputFields,
                     userInteraction = userInteraction,
+                    structuredOutput = true,
                 )
             return gemmaClient.executePrepared(
                 prepared = prepared,

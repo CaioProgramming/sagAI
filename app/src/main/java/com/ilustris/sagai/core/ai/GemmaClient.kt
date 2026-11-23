@@ -1,6 +1,5 @@
 package com.ilustris.sagai.core.ai
 
-import com.google.gson.JsonObject
 import com.ilustris.sagai.core.ai.local.LocalAiConfig
 import com.ilustris.sagai.core.ai.local.LocalAiConfigLoader
 import com.ilustris.sagai.core.ai.local.LocalAiEligibility
@@ -109,6 +108,7 @@ class GemmaClient
                         blueprintInstructions = systemInstructions,
                         blueprintKey = aiStats?.blueprintKey ?: blueprintKey,
                         sentVariables = aiStats?.sentVariables.toJsonFormat(),
+                        structuredOutput = true,
                     )
                 val params =
                     prepared.toSyncParams(
@@ -147,8 +147,6 @@ class GemmaClient
             logEnabled: Boolean = true,
             audio: AudioAttachment? = null,
             thinkingLevelOverride: String? = null,
-            /** Opt-in JSON output schema (see [GeminiRequestBuilder.responseSchema]). Null keeps plain-text output. */
-            responseSchema: JsonObject? = null,
         ): T? =
             withContext(Dispatchers.IO) {
                 checkSafety(userInteraction, promptSplit.processedTemplate)
@@ -160,6 +158,7 @@ class GemmaClient
                         describeOutput = describeOutput,
                         filterOutputFields = filterOutputFields,
                         userInteraction = userInteraction,
+                        structuredOutput = true,
                     )
                 val model = modelName(requirement)
                 val params =
@@ -174,7 +173,6 @@ class GemmaClient
                             sideEffectService.emit(SideEffect.GuardrailBlock(it.status))
                         },
                         audio = audio,
-                        responseSchema = responseSchema,
                     )
                 executeSyncGenerationWithLocalFallback(
                     params = params,
@@ -392,7 +390,12 @@ class GemmaClient
                         localAiExecutor
                             .generate(
                                 prompt = params.taskPrompt,
-                                systemInstruction = params.systemInstruction,
+                                systemInstruction =
+                                    params.responseSchema?.let {
+                                        // The cloud request is constrained by the API; the on-device
+                                        // model isn't, so it gets the schema in its instructions.
+                                        "${params.systemInstruction}\n\nRespond with JSON matching this schema: $it"
+                                    } ?: params.systemInstruction,
                                 maxOutputTokens = LocalAiConfig.MAX_OUTPUT_TOKENS,
                             ).getOrThrow()
                     }

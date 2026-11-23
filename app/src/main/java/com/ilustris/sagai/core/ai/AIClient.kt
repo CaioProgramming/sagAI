@@ -49,7 +49,7 @@ fun ModelRequirement.toGeminiThinkingLevel(): String =
     }
 
 /** Bookkeeping flags the app owns; no model output ever carries them, whatever type it is built from. */
-private val SYSTEM_MANAGED_FIELDS =
+internal val SYSTEM_MANAGED_FIELDS =
     listOf("progressionEnabled", "experienceGenerated", "honorsGenerated", "legacyGenerated")
 
 abstract class AIClient(
