@@ -52,6 +52,19 @@ fun ModelRequirement.toGeminiThinkingLevel(): String =
 internal val SYSTEM_MANAGED_FIELDS =
     listOf("progressionEnabled", "experienceGenerated", "honorsGenerated", "legacyGenerated")
 
+/** Core-blueprint rules that only make sense when the model is told to follow a schema in the prompt. */
+private val SCHEMA_ENFORCED_RULES =
+    setOf("STRUCTURAL_MATCHING", "SCHEMA_MANDATE", "STRICT_TYPE_ENFORCEMENT", "SILENCE", "MARKDOWN_FENCING")
+
+/** Deep copy of this instruction map without any entry whose key is in [keys]. */
+internal fun Map<String, Any>.withoutRules(keys: Set<String>): Map<String, Any> =
+    entries
+        .filter { it.key !in keys }
+        .associate { (key, value) ->
+            @Suppress("UNCHECKED_CAST")
+            key to ((value as? Map<String, Any>)?.withoutRules(keys) ?: value)
+        }
+
 abstract class AIClient(
     protected val remoteConfigService: RemoteConfigService,
     protected val promptService: PromptService,
@@ -136,10 +149,18 @@ abstract class AIClient(
         requireTranslation: Boolean,
         dataTypeName: String,
         structure: String,
+        structuredOutput: Boolean = false,
     ) = buildMap {
         val config = buildCorePrompt(requirement, requireTranslation, dataTypeName, structure)
-        put("core", config.renderInstructions())
-        put("structure", config.processedTemplate)
+        if (structuredOutput) {
+            // The API enforces the shape, so the rules that tell the model to follow a schema
+            // "below" (and to fence the JSON, which a JSON mime type makes wrong) only contradict it.
+            // Dropped here rather than in Remote Config, which older app versions still read.
+            put("core", config.renderInstructions().withoutRules(SCHEMA_ENFORCED_RULES))
+        } else {
+            put("core", config.renderInstructions())
+            put("structure", config.processedTemplate)
+        }
     }
 
     suspend fun buildUnifiedInstructions(
@@ -149,9 +170,10 @@ abstract class AIClient(
         outputStructure: String,
         userInteraction: Boolean,
         blueprintInstructions: Map<String, Any>,
+        structuredOutput: Boolean = false,
     ): Map<String, Any> {
         val coreInstructions =
-            buildCoreInstructions(requirement, requireTranslation, dataTypeName, outputStructure)
+            buildCoreInstructions(requirement, requireTranslation, dataTypeName, outputStructure, structuredOutput)
         val safetyInstructions =
             if (userInteraction) {
                 buildSafetyInstructions()

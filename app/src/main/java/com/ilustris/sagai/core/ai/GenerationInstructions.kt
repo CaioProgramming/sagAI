@@ -51,6 +51,7 @@ suspend fun AIClient.prepareFromSplitPrompt(
             requireTranslation = requireTranslation,
             dataTypeName = dataTypeName,
             outputStructure = outputStructure,
+            structuredOutput = responseSchema != null,
             userInteraction = userInteraction,
             blueprintInstructions = promptSplit.renderInstructions(),
         )
@@ -92,6 +93,7 @@ suspend fun AIClient.prepareFromRawPrompt(
             requireTranslation = requireTranslation,
             dataTypeName = dataTypeName,
             outputStructure = outputStructure,
+            structuredOutput = responseSchema != null,
             userInteraction = userInteraction,
             blueprintInstructions = blueprintInstructions,
         )
