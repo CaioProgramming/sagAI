@@ -745,7 +745,14 @@ internal suspend fun GeminiAIClient.handleGenerationRetry(
     // yet on how often a 503 clears on its own within a couple of seconds against how often it is
     // a sustained spike, and mirroring the thinking-level branch above (which also reacts
     // immediately) keeps the two nearest cases in this function consistent with each other.
-    if (throwable is GeminiHttpException && throwable.code == 503 && currentAttempt < maxAttempts) {
+    // A 404 is the same decision from the other side: the model is gone for this key (retired, or
+    // never offered to it), so it is remembered and every later pick skips it, and retrying it
+    // would only 404 again.
+    val modelUnavailable = isModelUnavailable(throwable)
+    if (modelUnavailable) modelCatalog.markUnavailable(model)
+    if ((modelUnavailable || (throwable is GeminiHttpException && throwable.code == 503)) &&
+        currentAttempt < maxAttempts
+    ) {
         val normalizedModel = model.replace("models/", "")
         // A same-tier sibling (another entry in this tier's own `availableModels`) is tried before
         // conceding to LOW's tier: same capability class, just a different model that happens to
@@ -776,7 +783,10 @@ internal suspend fun GeminiAIClient.handleGenerationRetry(
                 if (logEnabled) {
                     Timber
                         .tag(javaClass.simpleName)
-                        .w("$normalizedModel is overloaded (503) — falling over to $fallback.")
+                        .w(
+                            "$normalizedModel is ${if (modelUnavailable) "unavailable (404)" else "overloaded (503)"}" +
+                                " — falling over to $fallback.",
+                        )
                 }
                 // One-shot, not persisted: this is "something unusual just happened," not a state
                 // for the UI to keep reflecting once the fallback attempt is done one way or another.
@@ -785,6 +795,8 @@ internal suspend fun GeminiAIClient.handleGenerationRetry(
             }
         }
     }
+
+    if (modelUnavailable) return RetryOutcome.Stop
 
     // Key verdicts come first, before any backoff maths. A rejected key fails every attempt
     // identically, so the three-attempt policy would just triple the damage; and a spent daily
@@ -1016,6 +1028,14 @@ internal fun GeminiAIClient.logGenerateStreamingResponse(
  * level named only in prose: "Thinking level MINIMAL is not supported for this model."
  */
 @PublishedApi
+/** The API has no such model for this key: retired, renamed, or not offered to it. */
+internal fun isModelUnavailable(throwable: Throwable): Boolean {
+    val http = throwable as? GeminiHttpException ?: return false
+    if (http.code != 404) return false
+    val message = "${http.message.orEmpty()} ${http.errorBody.orEmpty()}".lowercase()
+    return message.contains("no longer available") || message.contains("not found")
+}
+
 internal fun isUnsupportedThinkingLevel(throwable: Throwable): Boolean {
     val http = throwable as? GeminiHttpException ?: return false
     if (http.code != 400) return false

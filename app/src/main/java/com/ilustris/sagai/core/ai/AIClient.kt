@@ -53,8 +53,16 @@ internal val SYSTEM_MANAGED_FIELDS =
     listOf("progressionEnabled", "experienceGenerated", "honorsGenerated", "legacyGenerated")
 
 /** Core-blueprint rules that only make sense when the model is told to follow a schema in the prompt. */
-private val SCHEMA_ENFORCED_RULES =
-    setOf("STRUCTURAL_MATCHING", "SCHEMA_MANDATE", "STRICT_TYPE_ENFORCEMENT", "SILENCE", "MARKDOWN_FENCING")
+internal val SCHEMA_ENFORCED_RULES =
+    setOf(
+        "STRUCTURAL_MATCHING",
+        "SCHEMA_MANDATE",
+        "STRICT_TYPE_ENFORCEMENT",
+        "SILENCE",
+        "MARKDOWN_FENCING",
+        // Tells the model to fill an `error` field the schema only carries on interactive calls.
+        "ERROR_HANDLING",
+    )
 
 abstract class AIClient(
     protected val remoteConfigService: RemoteConfigService,
@@ -331,8 +339,7 @@ abstract class AIClient(
 
     suspend fun modelName(requirement: ModelRequirement): String {
         val candidates = candidateModelsFor(requirement)
-        return candidates.firstOrNull { !quotaStatusService.isModelDailyExhausted(it) }
-            ?: candidates.first()
+        return candidates.firstOrNull { isUsable(it) } ?: candidates.first()
     }
 
     /**
@@ -381,8 +388,11 @@ abstract class AIClient(
         if (currentIndex == -1) return null
         return candidates
             .drop(currentIndex + 1)
-            .firstOrNull { !quotaStatusService.isModelDailyExhausted(it) }
+            .firstOrNull { isUsable(it) }
     }
+
+    /** Not on a spent daily quota and not known (this session) to be gone for this key. */
+    private suspend fun isUsable(model: String): Boolean = !quotaStatusService.isModelDailyExhausted(model) && !modelCatalog.isUnavailable(model)
 
     /**
      * The model a 503 ("this model is currently experiencing high demand") falls over to for
