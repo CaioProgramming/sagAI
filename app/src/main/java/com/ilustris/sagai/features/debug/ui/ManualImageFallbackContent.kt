@@ -1,6 +1,7 @@
 package com.ilustris.sagai.features.debug.ui
 
 import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -33,6 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,13 +56,26 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ilustris.sagai.R
+import android.graphics.Bitmap
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
+import com.ilustris.sagai.core.ai.model.ManualImageResult
+import kotlinx.coroutines.launch
 import com.ilustris.sagai.core.file.readUriAsBitmap
 import com.ilustris.sagai.ui.theme.fadeGradientBottom
 import com.ilustris.sagai.ui.theme.gradientFill
 import com.ilustris.sagai.ui.theme.holographicGradient
 import com.ilustris.sagai.ui.theme.morphingGradient
 import com.ilustris.sagai.ui.theme.sagaBrush
+
+/** The image on the clipboard, or null when it holds text or nothing at all. */
+private fun Context.readClipboardImage(): Bitmap? {
+    val clip = getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    val hasImage = (0 until clip.description.mimeTypeCount).any { clip.description.getMimeType(it).startsWith("image/") }
+    if (!hasImage) return null
+    val uri = clip.getItemAt(0).uri ?: return null
+    return readUriAsBitmap(uri)
+}
 
 private fun openGeminiWeb(context: Context) {
     val intent =
@@ -99,24 +115,49 @@ fun ManualImageFallbackContent(
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val isValidating by debugImageFallbackService.isValidating.collectAsState()
+    var rejection by remember { mutableStateOf<String?>(null) }
+
+    // One road for every way an image arrives (picker, clipboard): it is checked, and only an
+    // accepted one closes the panel. A rejected image stays here with its reason, so the player
+    // can try another without the generation being lost.
+    fun submitImage(bitmap: Bitmap?) {
+        if (bitmap == null) {
+            rejection = context.getString(R.string.debug_image_fallback_pick_error)
+            return
+        }
+        rejection = null
+        scope.launch {
+            when (val result = debugImageFallbackService.submit(bitmap)) {
+                ManualImageResult.Accepted -> {
+                    onSubmitted()
+                }
+
+                is ManualImageResult.Rejected -> {
+                    rejection =
+                        result.reason.ifBlank {
+                            context.getString(R.string.manual_image_rejected_default)
+                        }
+                }
+
+                is ManualImageResult.Unavailable -> {
+                    rejection = context.getString(R.string.manual_image_validation_unavailable)
+                }
+
+                null -> {
+                    rejection = context.getString(R.string.manual_image_nothing_pending)
+                }
+            }
+        }
+    }
 
     val photoPickerLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.PickVisualMedia(),
         ) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            val bitmap = context.readUriAsBitmap(uri)
-            if (bitmap != null) {
-                debugImageFallbackService.submitBitmap(bitmap)
-                onSubmitted()
-            } else {
-                Toast
-                    .makeText(
-                        context,
-                        R.string.debug_image_fallback_pick_error,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-            }
+            submitImage(context.readUriAsBitmap(uri))
         }
 
     fun copyPrompt() {
@@ -191,17 +232,57 @@ fun ManualImageFallbackContent(
             )
         }
 
+        if (isValidating) {
+            Text(
+                text = stringResource(R.string.manual_image_validating),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        rejection?.takeIf { !isValidating }?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
         TextButton(
             onClick = {
                 photoPickerLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                 )
             },
+            enabled = !isValidating,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
         ) {
             Text(
                 text = stringResource(R.string.debug_image_fallback_pick_image),
+                maxLines = 2,
+            )
+        }
+
+        // User-initiated on purpose: reading the clipboard is only allowed in the foreground and
+        // Android 12+ tells the user when an app does it, so it stays a tap, never an automatic read.
+        TextButton(
+            onClick = {
+                val bitmap = context.readClipboardImage()
+                if (bitmap == null) {
+                    rejection = context.getString(R.string.manual_image_clipboard_empty)
+                } else {
+                    submitImage(bitmap)
+                }
+            },
+            enabled = !isValidating,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Text(
+                text = stringResource(R.string.manual_image_paste),
                 maxLines = 2,
             )
         }

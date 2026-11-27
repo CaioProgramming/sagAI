@@ -5,6 +5,7 @@ import com.ilustris.sagai.core.ai.ImagenClient
 import com.ilustris.sagai.core.ai.StreamingState
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
 import com.ilustris.sagai.core.ai.model.ImageType
+import com.ilustris.sagai.core.ai.model.ManualImageContext
 import com.ilustris.sagai.core.file.insetCropBitmap
 import com.ilustris.sagai.core.globalshell.GlobalShellService
 import com.ilustris.sagai.core.globalshell.ImageGenerationWorkEffect
@@ -292,6 +293,7 @@ class ImageGenerationService
 
             emitGenerating(request, reasoning = null)
             setTargetState(request.target, ImageTargetState.Generating)
+            debugImageFallbackService.setContext(ManualImageContext(request.genre, request.imageType))
 
             val job =
                 scope.launch {
@@ -408,6 +410,7 @@ class ImageGenerationService
                         setPersistentWorkActive(false)
                         work.result.complete(Result.failure(e))
                     } finally {
+                        debugImageFallbackService.setContext(null)
                         activeRequest = null
                         activeLabel = null
                         activeImageType = null

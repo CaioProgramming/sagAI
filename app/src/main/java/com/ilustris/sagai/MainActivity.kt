@@ -68,6 +68,11 @@ import androidx.navigation3.ui.NavDisplay
 import com.google.android.gms.ads.MobileAds
 import com.google.firebase.installations.FirebaseInstallations
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.ilustris.sagai.core.file.readUriAsBitmap
+import com.ilustris.sagai.core.ai.model.ManualImageResult
+import android.widget.Toast
 import com.ilustris.sagai.core.ai.key.ApiKeyState
 import com.ilustris.sagai.core.ai.key.UserApiKeyStore
 import com.ilustris.sagai.core.data.SideEffect
@@ -243,6 +248,7 @@ class MainActivity : ComponentActivity() {
         }
         val initialDeepLinkString = intent?.getStringExtra("deepLink")
         intent?.removeExtra("deepLink")
+        handleSharedImage(intent)
         Timber.i("onCreate: deeplinkExtra: $initialDeepLinkString")
 
         // UMP consent must resolve before any ad request; MobileAds.initialize() only after,
@@ -921,9 +927,54 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * An image sent to us from another app (the Gemini app's share sheet) goes to the generation
+     * waiting for one. It runs the same check as a picked image; with nothing waiting it says so,
+     * instead of dropping the image silently.
+     */
+    private fun handleSharedImage(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("image/") != true) return
+        val uri =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+        // Consumed so a recreation (rotation) doesn't submit the same image twice.
+        intent.action = null
+        if (uri == null) return
+
+        lifecycleScope.launch {
+            val bitmap = withContext(Dispatchers.IO) { readUriAsBitmap(uri) }
+            val message =
+                when (val result = bitmap?.let { debugImageFallbackService.submit(it) }) {
+                    ManualImageResult.Accepted -> {
+                        null
+                    }
+
+                    is ManualImageResult.Rejected -> {
+                        result.reason.ifBlank { getString(R.string.manual_image_rejected_default) }
+                    }
+
+                    is ManualImageResult.Unavailable -> {
+                        getString(R.string.manual_image_validation_unavailable)
+                    }
+
+                    null -> {
+                        getString(
+                            if (bitmap == null) R.string.debug_image_fallback_pick_error else R.string.manual_image_nothing_pending,
+                        )
+                    }
+                }
+            message?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Timber.d("onNewIntent called")
+        handleSharedImage(intent)
         intent?.getStringExtra("deepLink")?.let { deepLink ->
             if (deepLink.isNotBlank()) {
                 Timber.d("Deep link found in onNewIntent: $deepLink")

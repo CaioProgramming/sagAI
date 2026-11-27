@@ -1,7 +1,9 @@
 package com.ilustris.sagai.core.ai.debug
 
 import android.graphics.Bitmap
-import com.ilustris.sagai.BuildConfig
+import com.ilustris.sagai.core.ai.model.ManualImageContext
+import com.ilustris.sagai.core.ai.model.ManualImageResult
+import com.ilustris.sagai.core.ai.services.ManualImageValidationService
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,10 +14,21 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 
+/**
+ * The hand-off for an image made outside the app: a generation waits here while the player copies
+ * the prompt to the Gemini app, then resumes with the image they bring back.
+ *
+ * Born as a debug-only escape hatch, now available to everyone, because the API route is not: image
+ * models are unavailable on a free-tier key, and a spent quota would otherwise dead-end the flow.
+ * The name is kept so the many call sites don't move; what changed is that nothing here is gated on
+ * the build type, and that an image has to pass [ManualImageValidationService] before it is accepted.
+ */
 @Singleton
 class DebugImageFallbackService
     @Inject
-    constructor() {
+    constructor(
+        private val validationService: ManualImageValidationService,
+    ) {
         private var pendingContinuation: CancellableContinuation<Bitmap?>? = null
 
         private val _isAwaitingUser = MutableStateFlow(false)
@@ -24,9 +37,19 @@ class DebugImageFallbackService
         private val _pendingPrompt = MutableStateFlow<String?>(null)
         val pendingPrompt: StateFlow<String?> = _pendingPrompt.asStateFlow()
 
-        suspend fun awaitManualImage(prompt: String): Bitmap? {
-            if (!BuildConfig.DEBUG) return null
+        /** True while a submitted image is being checked, so the UI can show progress and ignore a second tap. */
+        private val _isValidating = MutableStateFlow(false)
+        val isValidating: StateFlow<Boolean> = _isValidating.asStateFlow()
 
+        /** Set by the generation queue before it asks for an image, so the check knows the genre and image type. */
+        @Volatile
+        private var context: ManualImageContext? = null
+
+        fun setContext(context: ManualImageContext?) {
+            this.context = context
+        }
+
+        suspend fun awaitManualImage(prompt: String): Bitmap? {
             if (pendingContinuation != null) {
                 Timber.w("DebugImageFallback: already waiting for manual image, returning null")
                 return null
@@ -46,11 +69,33 @@ class DebugImageFallbackService
             }
         }
 
-        fun submitBitmap(bitmap: Bitmap) {
-            val continuation = pendingContinuation ?: return
-            clearPending(continuation)
-            continuation.resume(bitmap)
+        /**
+         * Checks [bitmap] against the pending prompt and, only if it passes, hands it to the waiting
+         * generation. A rejected or unchecked image leaves the generation waiting, so the player can
+         * try another without losing their place. Returns null when nothing is waiting for an image.
+         */
+        suspend fun submit(bitmap: Bitmap): ManualImageResult? {
+            val prompt = _pendingPrompt.value
+            if (pendingContinuation == null || prompt == null || _isValidating.value) return null
+
+            _isValidating.value = true
+            val result =
+                try {
+                    validationService.validate(bitmap, prompt, context)
+                } finally {
+                    _isValidating.value = false
+                }
+
+            if (result is ManualImageResult.Accepted) {
+                // The wait may have ended (cancelled, replaced) while the check ran.
+                val continuation = pendingContinuation ?: return null
+                clearPending(continuation)
+                continuation.resume(bitmap)
+            }
+            return result
         }
+
+        fun hasPendingRequest(): Boolean = pendingContinuation != null
 
         fun cancel() {
             val continuation = pendingContinuation ?: return

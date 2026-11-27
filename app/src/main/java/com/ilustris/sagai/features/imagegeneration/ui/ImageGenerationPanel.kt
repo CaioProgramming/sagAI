@@ -23,7 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.ilustris.sagai.BuildConfig
 import com.ilustris.sagai.R
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
 import com.ilustris.sagai.features.debug.ui.ManualImageFallbackContent
@@ -54,17 +53,15 @@ private fun ImageGenerationPanelBody(
         }
 
         is ImageGenerationUiState.AwaitingManualFallback -> {
-            if (BuildConfig.DEBUG) {
-                ManualImageFallbackContent(
-                    prompt = state.prompt,
-                    debugImageFallbackService = debugImageFallbackService,
-                    onSubmitted = onCollapse,
-                    onCancel = onCancel,
-                    scrollEnabled = false,
-                    autoCopyPrompt = true,
-                    showHeader = false,
-                )
-            }
+            ManualImageFallbackContent(
+                prompt = state.prompt,
+                debugImageFallbackService = debugImageFallbackService,
+                onSubmitted = onCollapse,
+                onCancel = onCancel,
+                scrollEnabled = false,
+                autoCopyPrompt = true,
+                showHeader = false,
+            )
         }
 
         else -> {
