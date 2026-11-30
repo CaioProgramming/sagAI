@@ -46,7 +46,7 @@ This document tracks all the AI prompt blueprints used in the Sagas application.
 | `conversational_character_reply_blueprint` | Handles chat during character discovery and creation. | Character | ✅ |
 | `creation_intro_blueprint` | Introduces the multiverse during the new saga flow. | Character | ✅ |
 | `character_adaptation_blueprint` | Adapts character drafts to fit different genres. | Character | 📝 |
-| `character_generation_blueprint` | Orchestrates the creation of detailed character profiles. | Character | ✅ |
+| `character_generation_blueprint` | Orchestrates the creation of detailed character profiles. From 1.20.0 the context may carry `PlayerSpectrum` (the saga's latest `playerSpectrum`, omitted until a chapter writes one). The `PLAYER_SPECTRUM_*` directives and rules let it shape only temperament, what the character wants from the protagonist, where friction starts and how fast they open up; they are optional, the seed always wins, and they are ignored when the arg is absent (older app versions). `character_design_review_blueprint` does not receive the read and may still rewrite `personality`. The `PLAYER_SPECTRUM_*` entries are a draft, not yet published (based on config_version 1.19.4). | Character | ✅ |
 | `character_lore_blueprint` | Extracts character-specific backstory from events. | Character | ✅ |
 | `character_nickname_blueprint` | Suggests emergent nicknames based on NPC interaction. | Character | ✅ |
 | `character_relation_blueprint` | Maps relationship shifts following significant events. | Character | ✅ |
