@@ -51,7 +51,7 @@ object PlayerSpectrumPrompts {
 
     /**
      * The read currently in force for live generation — chat replies, the next chapter's
-     * introduction: the most recent answered one anywhere in the saga. The chapter being played
+     * introduction, new characters: the most recent one anywhere in the saga. The chapter being played
      * has none of its own until it closes, so this is always the last closure's read.
      */
     fun latestSpectrum(saga: SagaContent): String? = latestSpectrum(saga.flatChapters().map { it.data })
