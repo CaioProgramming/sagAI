@@ -37,9 +37,15 @@ class NewSagaUseCaseImpl
         override fun executePrompt(
             prompt: String,
             excludedGenres: List<Genre>,
-            userTraits: String?,
         ): Flow<StreamingState<LibraryPitchesResponse?>> =
             flow {
+                // The player's profile, the same shape the profile updates use. A first-time player has none,
+                // and the library then leans on the idea alone.
+                val userTraits =
+                    playerProfileUseCase
+                        .getProfile()
+                        ?.takeIf { it.topics.isNotEmpty() }
+                        ?.let { Gson().toJson(it) }
                 val sourceFlow = sagaIdeationService.generateCosmicLibrary(prompt, excludedGenres, userTraits)
                 emitAll(
                     reasoningSynthesizerService.synthesizeReasoning(
@@ -51,19 +57,6 @@ class NewSagaUseCaseImpl
             }
 
         override suspend fun provideInitialEchoes() = sagaIdeationService.suggestUniverseEchoes()
-
-        /**
-         * The quiz gets a glance at who is playing: their profile as JSON, the same shape the profile
-         * updates use. A first-time player has none, and the quiz then probes the idea alone.
-         */
-        override suspend fun generateQuiz(idea: String) =
-            sagaIdeationService.generateCreationQuiz(
-                idea,
-                playerProfileUseCase
-                    .getProfile()
-                    ?.takeIf { it.topics.isNotEmpty() }
-                    ?.let { Gson().toJson(it) },
-            )
 
         override fun sealSacredContract(
             sagaDraft: SagaDraft,

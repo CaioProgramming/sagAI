@@ -90,19 +90,8 @@ fun MilestoneScreen(
                     AnimatedContent(
                         targetState = uiState,
                         transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        // ChoiceCardsStep/Loading are data classes whose payload legitimately mutates
-                        // while still conceptually being the same step (a pick, a reasoning chunk).
-                        // The default identity key (full equality) reads each mutation as a brand-new
-                        // step and tears the composition down to rebuild it — which reset
-                        // ChapterChoiceCardsScreen's own pager position back to the first pair on
-                        // every tap, and crossfaded the whole loading screen on every reasoning
-                        // tick. Keying on what actually identifies the step
-                        // (the chapter; just "loading") keeps one composition alive across those
-                        // mutations, so only a real step change (a different milestone, a different
-                        // state type) crossfades.
                         contentKey = { state ->
                             when (state) {
-                                is MilestoneUiState.ChoiceCardsStep -> state.milestone.chapter.id
                                 is MilestoneUiState.Loading -> "loading"
                                 else -> state
                             }
@@ -162,15 +151,6 @@ fun MilestoneScreen(
                                             onGenerateBook = viewModel::generateBook,
                                         ),
                                     genre = genre,
-                                )
-                            }
-
-                            is MilestoneUiState.ChoiceCardsStep -> {
-                                ChapterChoiceCardsScreen(
-                                    state = state,
-                                    genre = genre,
-                                    onSelect = viewModel::selectChoice,
-                                    onSubmit = viewModel::submitChoiceAnswers,
                                 )
                             }
 

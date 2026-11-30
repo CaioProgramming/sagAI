@@ -36,7 +36,6 @@ import com.ilustris.sagai.features.act.data.model.Act
 import com.ilustris.sagai.features.act.data.usecase.ActUseCase
 import com.ilustris.sagai.features.chapter.data.model.Chapter
 import com.ilustris.sagai.features.chapter.data.usecase.ChapterUseCase
-import com.ilustris.sagai.features.chapter.data.usecase.ChoiceCardsReveal
 import com.ilustris.sagai.features.characters.data.model.Character
 import com.ilustris.sagai.features.characters.data.model.CharacterProfile
 import com.ilustris.sagai.features.characters.data.model.Details
@@ -849,7 +848,6 @@ class SagaContentManagerImpl
         private fun SagaMilestone.isPlayerResolved() =
             this is SagaMilestone.Introduction ||
                 this is SagaMilestone.NewEvent ||
-                this is SagaMilestone.ChoiceCards ||
                 this is SagaMilestone.ChapterFinished ||
                 this is SagaMilestone.ActFinished
 
@@ -1244,13 +1242,6 @@ class SagaContentManagerImpl
                     }
                 }
 
-                // Nothing to do here on purpose: the executeNarrativeAction that dealt the cards is
-                // still suspended in awaitMilestoneDismissalIfNeeded, and chains into the chapter
-                // synthesis on its own the moment dismissMilestone() above clears it.
-                is SagaMilestone.ChoiceCards -> {
-                    doNothing()
-                }
-
                 is SagaMilestone.ChapterFinished -> {
                     handleChapterPostActions(milestone.chapter, saga)
                 }
@@ -1458,23 +1449,6 @@ class SagaContentManagerImpl
                             ),
                         )
                     } ?: dismissMilestone()
-                }
-
-                is NarrativeAction.GenerateChoiceCards -> {
-                    // An empty hand (nothing usable came back) shows nothing: the chain just moves
-                    // on to the synthesis. Otherwise this milestone blocks the chain — the
-                    // executeNarrativeAction that dealt it waits in awaitMilestoneDismissalIfNeeded
-                    // until the player submits, then chains straight into GenerateChapter.
-                    val reveal = resultValue as? ChoiceCardsReveal
-                    val chapter = reveal?.chapter
-                    if (chapter != null &&
-                        !chapter.playerChoiceCards.isNullOrEmpty() &&
-                        chapter.playerChoiceAnswers == null
-                    ) {
-                        emitMilestone(
-                            SagaMilestone.ChoiceCards(chapter, reveal.screenTitle, reveal.screenSubtitle),
-                        )
-                    }
                 }
 
                 is NarrativeAction.GenerateChapterIntro -> {

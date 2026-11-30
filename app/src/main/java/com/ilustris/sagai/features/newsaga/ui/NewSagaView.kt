@@ -148,27 +148,13 @@ fun NewSagaView(
                         }) { phase ->
                             when (phase) {
                                 NewSagaScreenPhase.Suggestions -> {
-                                    if (uiState.isLoadingQuiz) {
-                                        GenreLoaderContent(
-                                            uiState = uiState,
-                                            message = stringResource(R.string.new_saga_quiz_loading),
-                                        )
-                                    } else {
-                                        NewSagaSuggestionsContent(
-                                            uiState = uiState,
-                                            reasoningMessage = reasoningMessage,
-                                            onEchoSelected = { echoInput ->
-                                                userInput = ""
-                                                viewModel.onIntent(NewSagaIntent.SubmitPrompt(echoInput))
-                                            },
-                                        )
-                                    }
-                                }
-
-                                NewSagaScreenPhase.Quiz -> {
-                                    NewSagaQuizContent(
+                                    NewSagaSuggestionsContent(
                                         uiState = uiState,
-                                        onIntent = viewModel::onIntent,
+                                        reasoningMessage = reasoningMessage,
+                                        onEchoSelected = { echoInput ->
+                                            userInput = ""
+                                            viewModel.onIntent(NewSagaIntent.SubmitPrompt(echoInput))
+                                        },
                                     )
                                 }
 
@@ -197,7 +183,7 @@ fun NewSagaView(
                                 viewModel.onIntent(NewSagaIntent.SubmitPrompt(userInput))
                                 userInput = ""
                             },
-                            isLoading = uiState.isGenerating || uiState.isSaving || uiState.isLoadingQuiz,
+                            isLoading = uiState.isGenerating || uiState.isSaving,
                         )
                     }
                 }
@@ -374,7 +360,7 @@ private val NewSagaUiState.showSaveButton: Boolean
     get() = isReadyToSave && lockedSaga != null && lockedCharacter != null && !showSaveProgress
 
 private val NewSagaUiState.useShimmerReasoning: Boolean
-    get() = isGenerating || isSaving || isLoadingMore || isLoadingQuiz
+    get() = isGenerating || isSaving || isLoadingMore
 
 @Composable
 fun TopBarContent(
