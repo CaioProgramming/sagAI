@@ -29,6 +29,10 @@ class GeminiResponseSchemaTest {
         val internalFlag: Boolean = false,
     )
 
+    private data class WithOptionalObject(
+        val inner: Inner? = null,
+    )
+
     private data class WithMap(
         val scores: Map<String, Int>,
     )
@@ -96,6 +100,25 @@ class GeminiResponseSchemaTest {
         assertTrue("renamed" in required)
         assertTrue("note" !in required)
         assertTrue("internalFlag" !in required)
+    }
+
+    @Test
+    fun `only fields declared nullable accept null`() {
+        val sample = props(data(buildGeminiResponseSchema(Sample::class.java, emptyList())!!))
+
+        assertTrue(sample.getAsJsonObject("note").get("nullable").asBoolean)
+        assertTrue(!sample.getAsJsonObject("title").has("nullable"))
+        // A default alone doesn't make null a legal value.
+        assertTrue(!sample.getAsJsonObject("internalFlag").has("nullable"))
+    }
+
+    @Test
+    fun `an optional object accepts null while its own required fields stay required`() {
+        val optional = props(data(buildGeminiResponseSchema(WithOptionalObject::class.java, emptyList())!!))
+            .getAsJsonObject("inner")
+
+        assertTrue(optional.get("nullable").asBoolean)
+        assertEquals(listOf("label"), optional.getAsJsonArray("required").map { it.asString })
     }
 
     @Test

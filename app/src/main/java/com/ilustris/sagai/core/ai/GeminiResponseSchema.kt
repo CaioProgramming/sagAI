@@ -126,13 +126,16 @@ private fun objectClassSchema(
             }
         if (fields.isEmpty()) return null
 
-        val required = requiredFieldNames(clazz)
+        val (required, nullable) = fieldOptionality(clazz)
         val properties = linkedMapOf<String, JsonObject>()
         val requiredNames = mutableListOf<String>()
         for (field in fields) {
             val schema = schemaOf(field.genericType, excluded, visiting) ?: return null
             // Gson reads and writes the @SerializedName, so that is the name the model must use.
             val name = field.getAnnotation(SerializedName::class.java)?.value ?: field.name
+            // A constrained model tends to fill every property it is shown, so an optional object
+            // comes back as an empty shell unless the schema says null is a valid answer.
+            if (field.name in nullable) schema.addProperty("nullable", true)
             properties[name] = schema
             if (field.name in required) requiredNames += name
         }
@@ -142,22 +145,29 @@ private fun objectClassSchema(
     }
 }
 
+private data class FieldOptionality(
+    /** Non-null and without a constructor default: the model must always produce these. */
+    val required: Set<String> = emptySet(),
+    /** Declared nullable: the model may answer `null`. */
+    val nullable: Set<String> = emptySet(),
+)
+
 /**
- * Names of [clazz]'s Kotlin properties that are non-null and have no constructor default — the
- * ones the model must always produce. Empty when Kotlin metadata isn't readable (a Java class, or
- * metadata stripped by R8): then nothing is forced and the schema only constrains shape.
+ * Read from [clazz]'s Kotlin properties. Empty when Kotlin metadata isn't readable (a Java class,
+ * or metadata stripped by R8): then nothing is forced or relaxed and the schema only constrains
+ * shape.
  */
-private fun requiredFieldNames(clazz: Class<*>): Set<String> =
+private fun fieldOptionality(clazz: Class<*>): FieldOptionality =
     try {
         val kClass = clazz.kotlin
         val params = kClass.primaryConstructor?.parameters?.associateBy { it.name } ?: emptyMap()
-        kClass.declaredMemberProperties
-            .filter { property ->
-                !property.returnType.isMarkedNullable && params[property.name]?.isOptional == false
-            }.map { it.name }
-            .toSet()
+        val (nullable, nonNull) = kClass.declaredMemberProperties.partition { it.returnType.isMarkedNullable }
+        FieldOptionality(
+            required = nonNull.filter { params[it.name]?.isOptional == false }.map { it.name }.toSet(),
+            nullable = nullable.map { it.name }.toSet(),
+        )
     } catch (e: Throwable) {
-        emptySet()
+        FieldOptionality()
     }
 
 private fun enumSchema(clazz: Class<*>): JsonObject {

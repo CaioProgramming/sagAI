@@ -53,6 +53,7 @@ import com.ilustris.sagai.features.saga.chat.data.model.Reaction
 import com.ilustris.sagai.features.saga.chat.data.model.ReplyFallout
 import com.ilustris.sagai.features.saga.chat.data.model.ReactionGen
 import com.ilustris.sagai.features.saga.chat.data.model.SceneSummary
+import com.ilustris.sagai.features.saga.chat.data.model.takeIfNamed
 import com.ilustris.sagai.features.saga.chat.data.model.withNonNullLists
 import com.ilustris.sagai.features.saga.chat.data.model.SenderType
 import com.ilustris.sagai.features.saga.chat.data.model.TypoFix
@@ -357,7 +358,10 @@ class MessageUseCaseImpl
                             } else {
                                 emit(
                                     StreamingState.Success(
-                                        reply.copy(sceneSummary = reply.sceneSummary?.withNonNullLists()),
+                                        reply.copy(
+                                            sceneSummary = reply.sceneSummary?.withNonNullLists(),
+                                            newCharacter = reply.newCharacter.takeIfNamed(),
+                                        ),
                                     ),
                                 )
                             }
