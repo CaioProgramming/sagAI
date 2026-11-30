@@ -11,7 +11,6 @@ import com.ilustris.sagai.core.utils.toAINormalize
 import com.ilustris.sagai.core.utils.toJsonFormat
 import com.ilustris.sagai.features.chapter.data.model.Chapter
 import com.ilustris.sagai.features.chapter.data.model.ChapterContent
-import com.ilustris.sagai.features.chapter.data.model.pickedOption
 import com.ilustris.sagai.features.chapter.data.model.UnifiedChapterUpdate
 import com.ilustris.sagai.features.home.data.model.SagaContent
 import com.ilustris.sagai.features.home.data.model.buildContextualHistory
@@ -46,7 +45,6 @@ object ChapterPrompts {
     const val CHAPTER_GENERATION_BLUEPRINT = "chapter_generation_blueprint"
     const val CHAPTER_INTRODUCTION_BLUEPRINT = "chapter_introduction_blueprint"
     const val CHAPTER_SYNTHESIS_BLUEPRINT = "chapter_synthesis_blueprint"
-    const val CHAPTER_CHOICE_CARDS_BLUEPRINT = "chapter_choice_cards_blueprint"
 
     /**
      * [CHAPTER_SYNTHESIS_BLUEPRINT] must return `continuitySummary` in [UnifiedChapterUpdate]:
@@ -147,7 +145,6 @@ object ChapterPrompts {
     private fun chapterClosingContext(
         saga: SagaContent,
         chapter: ChapterContent,
-        includePlayerChoices: Boolean = false,
         includeMessages: Boolean = false,
     ): ChapterConclusionContext {
         val chapterAct = saga.findChapterAct(chapter.data)
@@ -184,32 +181,7 @@ object ChapterPrompts {
                     .map { it.data }
                     .normalizetoAIItems(CHAPTER_EXCLUSIONS),
             previousActData = previousAct?.data.toAINormalize(ActPrompts.ACT_EXCLUSIONS),
-            playerChoicesOfThisChapter = if (includePlayerChoices) chapter.data.answeredChoicesSummary() else null,
         )
-    }
-
-    /**
-     * What the player picked on each card: the option as they read it, its emotional weight and the
-     * event whose stakes it carries — plus the option's hidden insight, which is only there for the
-     * synthesis to write the player's next read from (the synthesis blueprint's CHOICES rules forbid it
-     * reaching the prose). Answers resolve by index, or by insight for hands
-     * answered before that.
-     */
-    private fun Chapter.answeredChoicesSummary(): String? {
-        val answers = playerChoiceAnswers ?: return null
-        return playerChoiceCards
-            .orEmpty()
-            .zip(answers)
-            .mapNotNull { (card, answer) ->
-                val picked = card.pickedOption(answer) ?: return@mapNotNull null
-                buildString {
-                    append("- ${card.choiceTitle} -> ${picked.text}")
-                    picked.emotionalTone?.let { append(" (tone: ${it.name})") }
-                    if (picked.eventTitle.isNotBlank()) append(" [event: ${picked.eventTitle}]")
-                    append(" [read: ${picked.insight}]")
-                }
-            }.takeIf { it.isNotEmpty() }
-            ?.joinToString("\n")
     }
 
     suspend fun chapterSynthesisPrompt(
@@ -219,7 +191,7 @@ object ChapterPrompts {
         narrativeRules: NarrativeRules,
         conversationDirective: String,
     ): SplitPrompt {
-        val synthesisContext = chapterClosingContext(saga, chapter, includePlayerChoices = true, includeMessages = true)
+        val synthesisContext = chapterClosingContext(saga, chapter, includeMessages = true)
 
         val args =
             ChapterSynthesisArgs(
@@ -228,23 +200,5 @@ object ChapterPrompts {
             )
 
         return promptService.buildSplitBlueprint(CHAPTER_SYNTHESIS_BLUEPRINT, args.asMap())
-    }
-
-    /**
-     * The chapter-closure dilemmas, asked for on their own before the chapter is synthesized —
-     * built from the same closing context the synthesis reads, so the cards are about what the
-     * player actually lived through, and their answers can then shape the synthesis itself.
-     */
-    suspend fun choiceCardsPrompt(
-        promptService: PromptService,
-        saga: SagaContent,
-        chapter: ChapterContent,
-    ): SplitPrompt {
-        val args =
-            ChapterSynthesisArgs(
-                chapterContext = chapterClosingContext(saga, chapter).toAINormalize(),
-                characterIndex = SagaPrompts.charactersSummary(saga),
-            )
-        return promptService.buildSplitBlueprint(CHAPTER_CHOICE_CARDS_BLUEPRINT, args.asMap())
     }
 }

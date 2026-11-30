@@ -35,29 +35,6 @@ object PlayerSpectrumPrompts {
 
     const val LENS_BUCKET = "PlayerSpectrumLens"
 
-    const val CARDS_BUCKET = "PlayerReadForChoiceCards"
-
-    /**
-     * Lets the cards adapt to the player: the current read goes to the card generator, which is
-     * told to test it instead of confirming it. The adaptation lives in *which* dilemmas get dealt —
-     * the questions themselves stay plain, and the read is never hinted at. Empty before the first
-     * read exists, so callers can merge it unconditionally.
-     */
-    fun cardsLensInstructions(spectrumText: String?): Map<String, Any> {
-        if (spectrumText.isNullOrBlank()) return emptyMap()
-        val rules =
-            linkedMapOf(
-                "CARDS_READ" to spectrumText.trim(),
-                "CARDS_TEST_THE_READ" to
-                    "Choose dilemmas that test the read above: raise the cost of the pattern the player has shown, and make the option they would usually avoid tempting.",
-                "CARDS_NEVER_CONFIRM" to
-                    "At least one card must be a dilemma where the read predicts one answer and the other is just as defensible.",
-                "CARDS_STAY_PLAIN" to
-                    "Questions and options stay simple and concrete, in the story's own terms. Never hint at an analysis, a pattern or this read.",
-            )
-        return mapOf(CARDS_BUCKET to rules.entries.joinToString("\n") { (key, text) -> "$key: $text" })
-    }
-
     /**
      * The spectrum a chapter should be seeded with: the most recent non-blank one among the
      * chapters that come before [chapterId], across acts so the trajectory survives act

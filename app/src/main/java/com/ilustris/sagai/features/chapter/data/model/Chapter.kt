@@ -38,9 +38,9 @@ data class Chapter(
     val closingCheckpoint: LocationCheckpoint? = null,
     /** Rewritten (never appended) read of the player's leanings, seeded by the previous chapter's value. */
     val playerSpectrum: String? = null,
-    /** This chapter's closure dilemmas; null/empty until synthesis produces them. */
+    /** Legacy: closure dilemmas from before the cards were removed. Never written now; kept so stored chapters still load. */
     val playerChoiceCards: List<GeneratedChoiceCard>? = null,
-    /** Index of the option picked on each card, as strings (hands answered early stored tags instead). Null until answered. */
+    /** Legacy: picks on the old closure cards. Never written now; kept so stored chapters still load. */
     val playerChoiceAnswers: List<String>? = null,
     /** True when the last medals evaluation of this chapter succeeded, even with zero medals. */
     @ColumnInfo(defaultValue = "0")

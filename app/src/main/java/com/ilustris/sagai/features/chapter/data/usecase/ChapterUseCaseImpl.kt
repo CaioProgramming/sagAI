@@ -28,10 +28,6 @@ import com.ilustris.sagai.core.utils.emptyString
 import com.ilustris.sagai.core.utils.toAINormalize
 import com.ilustris.sagai.features.chapter.data.model.Chapter
 import com.ilustris.sagai.features.chapter.data.model.ChapterContent
-import com.ilustris.sagai.features.chapter.data.model.ChoiceOption
-import com.ilustris.sagai.features.chapter.data.model.GeneratedChoiceCard
-import com.ilustris.sagai.features.chapter.data.model.isAnswerable
-import com.ilustris.sagai.features.chapter.data.model.GeneratedPlayerChoices
 import com.ilustris.sagai.features.chapter.data.model.UnifiedChapterUpdate
 import com.ilustris.sagai.features.chapter.data.repository.ChapterRepository
 import com.ilustris.sagai.features.characters.data.model.ArcSourceType
@@ -663,111 +659,6 @@ class ChapterUseCaseImpl
                 }
             }
 
-        override suspend fun recordPlayerChoiceAnswers(
-            chapterId: Int,
-            answers: List<String>,
-        ): RequestResult<Chapter> =
-            executeRequest {
-                val chapter = fetchContext(chapterId).second.data
-                val cards = chapter.playerChoiceCards.orEmpty()
-                require(cards.isNotEmpty() && answers.size == cards.size) {
-                    "Expected ${cards.size} answers for chapter $chapterId, got ${answers.size}"
-                }
-                // Only the answers: they're what moves the chain on (NarrativeCheck stops asking for
-                // cards once they exist) and the synthesis that follows reads them — including to
-                // write the player's next read, so there is nothing else to generate here.
-                chapterRepository.updateChapter(chapter.copy(playerChoiceAnswers = answers))
-            }
-
-        override fun generateChoiceCardsStream(chapterId: Int): Flow<StreamingState<ChoiceCardsReveal?>> =
-            flow {
-                try {
-                    val (saga, chapterContent) = fetchContext(chapterId)
-                    val chapter = chapterContent.data
-                    // Already attempted (a resume after the app closed with cards pending, or a
-                    // retry): hand back what's there instead of dealing a different hand. The
-                    // framing wasn't persisted, so the screen falls back to a static one.
-                    if (chapter.playerChoiceCards != null) {
-                        emit(StreamingState.Success(ChoiceCardsReveal(chapter, screenTitle = "", screenSubtitle = "")))
-                        return@flow
-                    }
-
-                    val prompt =
-                        ChapterPrompts.choiceCardsPrompt(
-                            promptService = promptService,
-                            saga = saga,
-                            chapter = chapterContent,
-                        )
-                    val generateFlow =
-                        flow {
-                            // Null means a final failure (quota, missing blueprint, exhausted
-                            // retries) — carried as an empty hand below rather than an error.
-                            emit(
-                                StreamingState.Success(
-                                    gemmaClient.generate<GeneratedContent<GeneratedPlayerChoices>>(
-                                        promptSplit =
-                                            prompt.mergeInstructions(
-                                                genreConfigService.conversationInstructions(saga.data.genre),
-                                                PlayerSpectrumPrompts.cardsLensInstructions(
-                                                    PlayerSpectrumPrompts.latestSpectrum(saga),
-                                                ),
-                                            ),
-                                        requirement = ModelRequirement.MEDIUM,
-                                    ),
-                                ),
-                            )
-                        }
-                    reasoningSynthesizerService
-                        .synthesizeReasoning(
-                            generateFlow,
-                            "Preparing the choices that close this chapter",
-                            genre = saga.data.genre,
-                        ).collect { state ->
-                            when (state) {
-                                is StreamingState.Success -> {
-                                    val dealt = state.data?.data
-                                    // Gson leaves an omitted list null despite the type. A partial
-                                    // hand (pairs dropped by isAnswerable()) is worse than none: the
-                                    // step is mandatory, and three forced choices read as a deliberate
-                                    // beat while one or two read as a bug. An empty list records "tried,
-                                    // nothing usable" so the chapter moves on instead of asking again.
-                                    val eventTitles = chapterContent.events.map { it.data.title }
-                                    val validCards =
-                                        (dealt?.cards as List<GeneratedChoiceCard>?)
-                                            .orEmpty()
-                                            .filter { it.isAnswerable() }
-                                            .map { it.withGroundedEvents(eventTitles) }
-                                    val hand =
-                                        if (validCards.size >= PLAYER_CHOICE_CARD_COUNT) {
-                                            validCards.take(PLAYER_CHOICE_CARD_COUNT)
-                                        } else {
-                                            emptyList()
-                                        }
-                                    // Layered onto the freshest row, not the pre-generation snapshot.
-                                    val latest = chapterRepository.getChapterById(chapterId) ?: chapter
-                                    val updated = updateChapter(latest.copy(playerChoiceCards = hand, playerChoiceAnswers = null))
-                                    emit(
-                                        StreamingState.Success(
-                                            ChoiceCardsReveal(
-                                                chapter = updated,
-                                                screenTitle = (dealt?.screenTitle as String?).orEmpty(),
-                                                screenSubtitle = (dealt?.screenSubtitle as String?).orEmpty(),
-                                            ),
-                                        ),
-                                    )
-                                }
-
-                                is StreamingState.Reasoning -> emit(state)
-
-                                is StreamingState.Error -> emit(state)
-                            }
-                        }
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    emit(StreamingState.Error(e.message ?: "Choice cards generation failed", e))
-                }
-            }
-
         override fun synthesizeChapterEvolutionStream(chapterId: Int): Flow<StreamingState<GeneratedContentWithLore<Chapter>?>> =
             flow {
                 try {
@@ -796,8 +687,7 @@ class ChapterUseCaseImpl
                                         prompt.mergeInstructions(
                                             genreConfigService.conversationInstructions(saga.data.genre),
                                             actContext.renderInstructions(),
-                                            // The cards are answered before this runs, so the
-                                            // chapter's own read is the latest one.
+                                            // The read from the previous closure; this chapter writes its own below.
                                             PlayerSpectrumPrompts.lensInstructions(
                                                 PlayerSpectrumPrompts.latestSpectrum(saga),
                                             ),
@@ -842,16 +732,11 @@ class ChapterUseCaseImpl
                                                     synthesis.continuitySummary
                                                         ?: mergedChapter.continuitySummary,
                                                 closingCheckpoint = closingCheckpoint ?: mergedChapter.closingCheckpoint,
-                                                // Only asked for when the cards were answered. A model that
-                                                // skips it leaves the field blank rather than the read wrong:
-                                                // latestSpectrum() falls back to the last non-blank one.
+                                                // Read from the events' emotional review and where the story is heading. A model that
+                                                // skips it keeps the previous read rather than blanking it.
                                                 playerSpectrum =
-                                                    if (chapterContent.data.playerChoiceAnswers.isNullOrEmpty()) {
-                                                        mergedChapter.playerSpectrum
-                                                    } else {
-                                                        (synthesis.playerSpectrum as String?)?.trim()?.takeIf { it.isNotBlank() }
-                                                            ?: mergedChapter.playerSpectrum
-                                                    },
+                                                    (synthesis.playerSpectrum as String?)?.trim()?.takeIf { it.isNotBlank() }
+                                                        ?: mergedChapter.playerSpectrum,
                                             ),
                                         )
                                     closingCheckpoint?.locationId?.let {
@@ -936,23 +821,5 @@ class ChapterUseCaseImpl
             }
     }
 
-private const val PLAYER_CHOICE_CARD_COUNT = 3
-
 /** Chapters whose automatic cover generation is running, shared across use case instances. */
 private val coversInFlight = ConcurrentHashMap.newKeySet<Int>()
-
-/** Gson leaves omitted fields null despite the types, so every check here is null-safe. */
-/**
- * Keeps an option's [ChoiceOption.eventTitle] only when it names a real event of the chapter (matched
- * ignoring case and spacing), and stores the event's own spelling. A title the model got wrong just
- * drops the anchor — the card stays valid.
- */
-private fun GeneratedChoiceCard.withGroundedEvents(eventTitles: List<String>): GeneratedChoiceCard =
-    copy(
-        options =
-            options.map { option ->
-                val match = eventTitles.firstOrNull { it.trim().equals((option.eventTitle as String?).orEmpty().trim(), ignoreCase = true) }
-                option.copy(eventTitle = match.orEmpty())
-            },
-    )
-
