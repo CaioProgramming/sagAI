@@ -233,3 +233,42 @@ The shaders are written and tuned in the browser lab, then converted:
 Do not hand-edit the `.agsl` files: the next conversion overwrites them. Uniforms and their units
 (`uBox`, `uFw`, `uPtr`, `uTrail`, `uCut`, entry/event times) are set in `titlefx/GenreTitleFx.kt` and must
 match the lab's `frame()` function.
+
+## Crime heat-map variant (prototype)
+
+Tab "Crime · mapa de calor" in the lab (`FS_CRIMEHEAT`), next to the current Crime tab with a split view and
+36 / 24 / 14 dp size presets (density 2.75). Nothing is ported to AGSL yet. Reference: the Spotify 2026 Wrapped title.
+
+**Look.** Four large soft blocks of the Crime palette (pale mint `#7FFFEE`, primary `#E91E63`, light pink `#FF6B9D`,
+violet `#9B5DE5`) warped by two-octave smooth noise and drifting slowly, in text-height units so the same 3-4
+blocks span the word at any size, clipped to the sharp letter mask. Around it: a deep violet edge (`#150B28`, palette[0]
+darkened) from the field's tight halo, a violet glow (`#8F5BEA`) from the field's wide blur, film grain over all of it. No glitter. The touch
+warp is the current Crime's (mask, field and gradient all sampled at the warped coordinates).
+
+**Font.** Crime's header font (VelomiJuice) is a thin brush script with one weight, so the weight is part of the
+legibility problem: hairline joins disappear at 14 dp, and the app's fake bold (`stroke` 0.035) is not enough for a
+gradient fill separated by an edge. 0.055 reads clearly at 14 dp; 0.08 starts to fill the counters of `a` and `d`.
+
+**What hurts legibility at 14-24 dp (checked in the lab, not on a phone):**
+
+| Setting | Result |
+|---|---|
+| Edge off or very thin (width 0) | Worst. The violet and pink blocks melt into the violet glow. The edge is what makes the title readable. |
+| Grain 0.15 and above | Noise shows inside the glow; at 0.25 the title looks muddy. Keep it at or below 0.08. |
+| Glow radius 2.2x | Fine while the edge is on, the haze just gets bigger. It stops being fine without the edge. |
+| Gradient contrast 0 / brightness floor 0 | Hue-only blocks still read because of the edge; the floor mostly protects the violet block. |
+| Weight 0 to 0.035 | Thin script strokes, weakest at 14 dp. |
+
+**Recommended values** (lab defaults): grain 0.07, glow strength 0.8 with radius 1.0x, edge opacity 0.9, edge width 0.5
+(halo threshold 0.4) with softness 1.2x, gradient contrast 1.0, brightness floor 0.30, extra weight (stroke) 0.055,
+fake italic 0 (the script is already slanted). Grain at card size and below could go to about 0.04.
+
+**What the port needs.** The lab shader draws the title on an opaque dark background; the app's shaders are emissive
+(premultiplied light on transparency), and a dark edge is subtraction, so the Crime heat-map `finish()` has to output
+the edge as alpha-composited dark colour (not additive), over a transparent layer, still faded by `boxMask()`.
+Texture taps: the mask (1, sampled at the warped coordinate), the field (1, same coordinate) and a second sample of
+the field at the unwarped coordinate for the handwriting entry; no extra blur passes at draw time, since glow and
+edge come from the existing CPU field (`TitleFxField.kt`). The field for this variant needs a smaller smear
+(`smearLen` about 0.02) and a glow and edge radius that scale with the text height, so `TitleFxConfig` gets new
+radius fields. Still API 33+ only, like the other titles. Cost is in the noise: two `sn` fields for the warp, one
+for the blocks, two `fbm` for the liquid warp (the current Crime also does them), so it is comparable to today's Crime.
