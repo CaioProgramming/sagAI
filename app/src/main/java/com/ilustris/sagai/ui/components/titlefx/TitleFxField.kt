@@ -53,9 +53,10 @@ internal fun buildTitleMask(
             if (skew > 0f) {
                 transform(
                     Matrix().apply {
-                        // x' = x - skew * y + skew * cy (column-major 4x4: [row, column])
-                        this[0, 1] = -skew
-                        this[0, 3] = skew * cy
+                        // x' = x - skew * y + skew * cy. Compose's Matrix.get(row, column) reads values[row * 4 + column]
+                        // while the 4x4 is column-major, so the x-from-y term is [1, 0] and the x translation is [3, 0].
+                        this[1, 0] = -skew
+                        this[3, 0] = skew * cy
                     },
                 )
             }
