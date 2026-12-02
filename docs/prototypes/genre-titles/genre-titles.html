@@ -262,7 +262,7 @@
     psico: { label: 'Neon psicodélico', note: 'adiciona amarelo, violeta e azul elétrico', c: ['#FFE066', '#FF6B9D', '#9B5DE5', '#3A86FF'], glow: '#5B8CFF', edge: '#1A0F2E' },
     spotify: { label: 'Referência Spotify', note: 'laranja/amarelo, verde, azul e violeta (fora da identidade do Crime)', c: ['#FFC857', '#9DBE2F', '#5E7BFF', '#7B4DE0'], glow: '#6A55F0', edge: '#170C3A' }
   };
-  var heatPreset = 'remote';
+  var heatPreset = 'psico';
   function palCrimeHeat(hex) {
     var T = lift(hex2rgb(hex)), x = rgb2hsl(T), h = x[1] < 0.12 ? 320 : x[0];
     var c1, c2, c3, c4, glow, edge;
@@ -1334,16 +1334,16 @@ void main(){
   // ---------- Crime comparison + heat map settings ----------
   // [key, label, min, max, step, recommended, kind]; kind: '' = uniform, 'field' = rebuilds the glow/edge field, 'mask' = rebuilds the letters
   var HM_SPEC = [
-    ['grain', 'Grão do filme', 0, 0.25, 0.01, 0.07, ''],
+    ['grain', 'Grão do filme', 0, 0.25, 0.01, 0.15, ''],
     ['glow', 'Glow (força)', 0, 1.6, 0.05, 0.6, ''],
-    ['glowR', 'Glow (raio)', 0.15, 2.2, 0.05, 0.4, 'field'],
+    ['glowR', 'Glow (raio)', 0.15, 2.2, 0.05, 0.3, 'field'],
     ['edge', 'Borda escura (opacidade)', 0, 1, 0.05, 0.9, ''],
-    ['edgeW', 'Borda (largura)', 0, 1, 0.05, 0.5, ''],
-    ['edgeR', 'Borda (suavidade)', 0.5, 2.5, 0.05, 1.6, 'field'],
+    ['edgeW', 'Borda (largura)', 0, 1, 0.05, 0, ''],
+    ['edgeR', 'Borda (suavidade)', 0.5, 2.5, 0.05, 0.5, 'field'],
     ['contrast', 'Contraste do gradiente (brilho)', 0, 1.6, 0.05, 1, ''],
-    ['floor', 'Piso de brilho das letras', 0, 0.7, 0.01, 0.3, ''],
-    ['skew', 'Itálico falso (inclinação)', 0, 0.35, 0.01, 0, 'mask'],
-    ['stroke', 'Peso extra (contorno do glifo)', 0, 0.08, 0.005, 0.055, 'mask']
+    ['floor', 'Piso de brilho das letras', 0, 0.7, 0.01, 0.4, ''],
+    ['skew', 'Itálico falso (inclinação)', 0, 0.35, 0.01, 0.1, 'mask'],
+    ['stroke', 'Peso extra (contorno do glifo)', 0, 0.08, 0.005, 0.06, 'mask']
   ];
   var HM_WORST = { grain: 0.25, glow: 1.6, glowR: 2.2, edge: 0, contrast: 0, floor: 0 };
   var hm = {};
