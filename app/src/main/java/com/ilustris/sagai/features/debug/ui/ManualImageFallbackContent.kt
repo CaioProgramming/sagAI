@@ -1,7 +1,6 @@
 package com.ilustris.sagai.features.debug.ui
 
 import android.content.ActivityNotFoundException
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -66,16 +65,6 @@ import com.ilustris.sagai.ui.theme.gradientFill
 import com.ilustris.sagai.ui.theme.holographicGradient
 import com.ilustris.sagai.ui.theme.morphingGradient
 import com.ilustris.sagai.ui.theme.sagaBrush
-
-/** The image on the clipboard, or null when it holds text or nothing at all. */
-private fun Context.readClipboardImage(): Bitmap? {
-    val clip = getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
-    if (clip.itemCount == 0) return null
-    val hasImage = (0 until clip.description.mimeTypeCount).any { clip.description.getMimeType(it).startsWith("image/") }
-    if (!hasImage) return null
-    val uri = clip.getItemAt(0).uri ?: return null
-    return readUriAsBitmap(uri)
-}
 
 private fun openGeminiWeb(context: Context) {
     val intent =
@@ -262,27 +251,6 @@ fun ManualImageFallbackContent(
         ) {
             Text(
                 text = stringResource(R.string.debug_image_fallback_pick_image),
-                maxLines = 2,
-            )
-        }
-
-        // User-initiated on purpose: reading the clipboard is only allowed in the foreground and
-        // Android 12+ tells the user when an app does it, so it stays a tap, never an automatic read.
-        TextButton(
-            onClick = {
-                val bitmap = context.readClipboardImage()
-                if (bitmap == null) {
-                    rejection = context.getString(R.string.manual_image_clipboard_empty)
-                } else {
-                    submitImage(bitmap)
-                }
-            },
-            enabled = !isValidating,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(
-                text = stringResource(R.string.manual_image_paste),
                 maxLines = 2,
             )
         }

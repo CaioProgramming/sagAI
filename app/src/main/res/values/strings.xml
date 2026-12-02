@@ -400,8 +400,6 @@
     <string name="manual_image_rejected_default">This image doesn\'t seem to match what was asked. Try another one.</string>
     <string name="manual_image_validation_unavailable">Couldn\'t check the image right now. Try again in a moment.</string>
     <string name="manual_image_nothing_pending">No image is waiting. Start the generation in the app first.</string>
-    <string name="manual_image_paste">Paste image</string>
-    <string name="manual_image_clipboard_empty">There\'s no image on the clipboard.</string>
     <string name="debug_image_lab_title">Image lab</string>
     <string name="debug_image_lab_missing">No image</string>
     <string name="debug_image_lab_generate">Generate image</string>
