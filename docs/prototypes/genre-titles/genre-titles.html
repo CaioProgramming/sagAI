@@ -255,12 +255,22 @@
   }
   // Crime heat map: four large blocks of the genre palette ordered by brightness (pale mint, hot pink, light pink, lifted violet),
   // a violet glow and a deep violet edge (palette[0], darkened) that separates the letters from it.
+  // Palette presets for the heat map. 'remote' is the live Remote Config palette; the others add colours that do not exist there yet (to test before publishing).
+  var HEAT_PRESETS = {
+    remote: { label: 'Remote Config (atual)', note: 'só cores do Remote Config', c: ['#7FFFEE', '#FF6B9D', '#E91E63', '#C2185B'], glow: '#7FFFEE', edge: '#1A0F2E' },
+    quente: { label: 'Quente → violeta', note: 'adiciona amarelo, laranja e violeta', c: ['#FFE066', '#FF8A3D', '#E91E63', '#9B5DE5'], glow: '#8F5BEA', edge: '#1A0F2E' },
+    psico: { label: 'Neon psicodélico', note: 'adiciona amarelo, violeta e azul elétrico', c: ['#FFE066', '#FF6B9D', '#9B5DE5', '#3A86FF'], glow: '#5B8CFF', edge: '#1A0F2E' },
+    spotify: { label: 'Referência Spotify', note: 'laranja/amarelo, verde, azul e violeta (fora da identidade do Crime)', c: ['#FFC857', '#9DBE2F', '#5E7BFF', '#7B4DE0'], glow: '#6A55F0', edge: '#170C3A' }
+  };
+  var heatPreset = 'remote';
   function palCrimeHeat(hex) {
     var T = lift(hex2rgb(hex)), x = rgb2hsl(T), h = x[1] < 0.12 ? 320 : x[0];
     var c1, c2, c3, c4, glow, edge;
     if (hex.toLowerCase() === '#e91e63') {
-      c1 = hex2rgb('#7FFFEE'); c2 = hex2rgb('#FF6B9D'); c3 = hex2rgb('#E91E63'); c4 = hex2rgb('#C2185B');   // hot to cool, brightness falls monotonically like a heat map
-      glow = hex2rgb('#7FFFEE'); edge = hex2rgb('#1A0F2E');   // only Remote Config colours: shadow = palette[0], glow = palette[last]
+      var pr = HEAT_PRESETS[heatPreset], cc = pr.c.map(hex2rgb);
+      if (cc.length > 4) cc = [cc[0], cc[1], cc[2], cc[4]];   // the shader has four blocks: the 5-colour preset drops its 4th
+      c1 = cc[0]; c2 = cc[1]; c3 = cc[2]; c4 = cc[3];
+      glow = hex2rgb(pr.glow); edge = hex2rgb(pr.edge);
     } else {
       c1 = hsl(h + 160, 0.9, 0.78); c2 = hsl(h, 0.9, 0.5); c3 = hsl(h, 0.95, 0.72); c4 = hsl(h + 75, 0.8, 0.6);
       glow = hsl(h + 80, 0.8, 0.55); edge = hsl(h + 80, 0.6, 0.1);
@@ -1718,10 +1728,25 @@ void main(){
     W = 0; resize();
   }
   function setSize(dp) { sizeDp = dp; applyLayout(); }
+  var presetRow = document.createElement('div'); presetRow.className = 'acts sizes'; presetRow.setAttribute('role', 'group'); presetRow.setAttribute('aria-label', 'Paleta do mapa de calor');
+  var presetNote = document.createElement('p'); presetNote.style.cssText = 'margin:0;font-size:12.5px;color:var(--muted)';
+  function showPreset() {
+    var pr = HEAT_PRESETS[heatPreset];
+    Array.prototype.forEach.call(presetRow.children, function (b) { b.setAttribute('aria-pressed', b.dataset.k === heatPreset ? 'true' : 'false'); });
+    presetNote.textContent = pr.note + '. Blocos: ' + pr.c.join(' ') + ' · glow ' + pr.glow + ' · sombra ' + pr.edge + (pr.c.length > 4 ? ' (o shader tem 4 blocos; o 4º, ' + pr.c[3] + ', fica de fora)' : '') + '.';
+  }
+  Object.keys(HEAT_PRESETS).forEach(function (k) {
+    var b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = HEAT_PRESETS[k].label;
+    b.addEventListener('click', function () { heatPreset = k; pals.crimeheat = TABS.crimeheat.pal(st.crimeheat.color); showPreset(); });
+    presetRow.appendChild(b);
+  });
+  var presetLbl = document.createElement('span'); presetLbl.className = 'label'; presetLbl.textContent = 'Paleta do mapa de calor (teste)';
+  hmWrap.insertBefore(presetNote, hmWrap.children[1]); hmWrap.insertBefore(presetRow, presetNote); hmWrap.insertBefore(presetLbl, presetRow);
+  showPreset();
   document.getElementById('cmpOn').addEventListener('change', function (e) { cmp.on = e.target.checked; replay(); applyLayout(); });
   var baseSetTab = setTab;
   setTab = function (id) { baseSetTab(id); applyLayout(); };
-  window.__lab = { hm: hm, setHm: setHm, setSize: setSize, setCmp: function (v) { cmp.on = v; document.getElementById('cmpOn').checked = v; replay(); applyLayout(); }, setTab: function (id) { setTab(id); }, setT: function (v) { t = v; ev.entry0 = -100; }, get t() { return t; } };
+  window.__lab = { setPreset: function (k) { heatPreset = k; pals.crimeheat = TABS.crimeheat.pal(st.crimeheat.color); showPreset(); }, hm: hm, setHm: setHm, setSize: setSize, setCmp: function (v) { cmp.on = v; document.getElementById('cmpOn').checked = v; replay(); applyLayout(); }, setTab: function (id) { setTab(id); }, setT: function (v) { t = v; ev.entry0 = -100; }, get t() { return t; } };
 
   new ResizeObserver(resize).observe(stage);
   setTab('fantasy');
