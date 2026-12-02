@@ -260,7 +260,7 @@
     var c1, c2, c3, c4, glow, edge;
     if (hex.toLowerCase() === '#e91e63') {
       c1 = hex2rgb('#7FFFEE'); c2 = hex2rgb('#E91E63'); c3 = hex2rgb('#FF6B9D'); c4 = hex2rgb('#9B5DE5');
-      glow = hex2rgb('#8F5BEA'); edge = hex2rgb('#150B28');
+      glow = hex2rgb('#8F5BEA'); edge = hex2rgb('#2A0F5E');
     } else {
       c1 = hsl(h + 160, 0.9, 0.78); c2 = hsl(h, 0.9, 0.5); c3 = hsl(h, 0.95, 0.72); c4 = hsl(h + 75, 0.8, 0.6);
       glow = hsl(h + 80, 0.8, 0.55); edge = hsl(h + 80, 0.6, 0.1);
@@ -734,9 +734,9 @@ float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 float sn(vec2 p){ return noise(p) * .65 + noise(p * 2.1 + vec2(3.7, 1.3)) * .35; }   // smooth noise (two octaves)
 // four large soft blocks: C1 (pale), C2, C3, C4
 vec3 heat(float v){
-  vec3 c = mix(uC1, uC2, smoothstep(.20, .36, v));
-  c = mix(c, uC3, smoothstep(.46, .62, v));
-  return mix(c, uC4, smoothstep(.72, .88, v));
+  vec3 c = mix(uC1, uC2, smoothstep(.02, .50, v));
+  c = mix(c, uC3, smoothstep(.30, .80, v));
+  return mix(c, uC4, smoothstep(.55, 1., v));
 }
 void main(){
   vec2 uv = vUv; float asp = uRes.x / uRes.y;
@@ -763,7 +763,7 @@ void main(){
   vec2 nq = vec2(hp.x * 1.25 + uTime * .035, hp.y * 1.1) + tf.yz * .35;
   vec2 wp = vec2(sn(nq * .7 + vec2(0., uTime * .03)) - .5, sn(nq * .7 + vec2(8.3, -uTime * .03)) - .5);
   float v = sn(nq + wp * 2.2 * dist + vec2(0., 3.1)) + tf.x * .35;
-  v = clamp((v - .5) * 2.6 + .5, 0., 1.);   // smooth noise clusters around .5: stretch it so all four blocks show up
+  v = clamp((v - .5) * 2.1 + .5, 0., 1.);   // smooth noise clusters around .5: stretch it so all four blocks show up
   vec3 col = heat(v);
   // brightness first: pull every block towards a common luminance (contrast 0) or away from it (above 1), then lift to a floor
   float L0 = lum(col);
@@ -775,7 +775,7 @@ void main(){
   // glow from the blurred letter mask (field G), then the deep violet edge (field B) between glow and letters
   vec3 bg = vec3(.05, .025, .08);
   vec3 outc = bg + uText * clamp(S.g, 0., 1.) * uHM.y * uIntensity * 1.1 * ign;
-  float edgeA = smoothstep(uHM2.y, uHM2.y + .3, S.b) * uHM.z * ign;
+  float edgeA = smoothstep(uHM2.y, uHM2.y + .75, S.b) * uHM.z * ign;   // wide falloff: the edge reads as a soft deep-violet glow, not a ring
   outc = mix(outc, uHalo, clamp(edgeA, 0., 1.));
   outc = mix(outc, col, m0);
   outc *= 1. - .35 * dot(uv - .5, uv - .5);
@@ -1054,7 +1054,7 @@ void main(){
     crimeheat: {
       entry: { dur: 3.0, label: 'Escrita à mão em tinta branca. Ao terminar, os blocos de cor inundam as letras e o glow acende.' },
       touch: 'As letras, a borda e o glow se deformam como líquido e voltam devagar. Arraste.',
-      pad: { t: 0.6, b: 0.6, s: 0.5 },
+      pad: { t: 0.45, b: 0.45, s: 0.4 },
       label: 'Crime · mapa de calor', text: 'Madrugada', color: '#E91E63', fs: FS_CRIMEHEAT, pal: palCrimeHeat, fieldK: true,
       family: 'VelomiJuice', stack: '"VelomiJuice", "Syne", "Helvetica Neue", Arial, sans-serif', weight: 400, stroke: 0.035, cy: 0.55,
       defs: { intensity: 1, height: 0.85, speed: 1 }, hLabel: 'Distorção',
@@ -1315,11 +1315,11 @@ void main(){
   // [key, label, min, max, step, recommended, kind]; kind: '' = uniform, 'field' = rebuilds the glow/edge field, 'mask' = rebuilds the letters
   var HM_SPEC = [
     ['grain', 'Grão do filme', 0, 0.25, 0.01, 0.07, ''],
-    ['glow', 'Glow (força)', 0, 1.6, 0.05, 0.8, ''],
-    ['glowR', 'Glow (raio)', 0.3, 2.2, 0.05, 1, 'field'],
+    ['glow', 'Glow (força)', 0, 1.6, 0.05, 0.9, ''],
+    ['glowR', 'Glow (raio)', 0.15, 2.2, 0.05, 0.4, 'field'],
     ['edge', 'Borda escura (opacidade)', 0, 1, 0.05, 0.9, ''],
     ['edgeW', 'Borda (largura)', 0, 1, 0.05, 0.5, ''],
-    ['edgeR', 'Borda (suavidade)', 0.5, 2.5, 0.05, 1.2, 'field'],
+    ['edgeR', 'Borda (suavidade)', 0.5, 2.5, 0.05, 1.6, 'field'],
     ['contrast', 'Contraste do gradiente (brilho)', 0, 1.6, 0.05, 1, ''],
     ['floor', 'Piso de brilho das letras', 0, 0.7, 0.01, 0.3, ''],
     ['skew', 'Itálico falso (inclinação)', 0, 0.35, 0.01, 0, 'mask'],

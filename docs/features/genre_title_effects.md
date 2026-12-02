@@ -241,8 +241,8 @@ Tab "Crime · mapa de calor" in the lab (`FS_CRIMEHEAT`), next to the current Cr
 
 **Look.** Four large soft blocks of the Crime palette (pale mint `#7FFFEE`, primary `#E91E63`, light pink `#FF6B9D`,
 violet `#9B5DE5`) warped by two-octave smooth noise and drifting slowly, in text-height units so the same 3-4
-blocks span the word at any size, clipped to the sharp letter mask. Around it: a deep violet edge (`#150B28`, palette[0]
-darkened) from the field's tight halo, a violet glow (`#8F5BEA`) from the field's wide blur, film grain over all of it. No glitter. The touch
+blocks span the word at any size, clipped to the sharp letter mask. Around it: a deep violet edge (`#2A0F5E`, palette[0]
+darkened to `#2A0F5E`, a saturated violet) from the field's tight halo with a wide falloff so it reads as a soft glow, a violet glow (`#8F5BEA`) from the field's wide blur, film grain over all of it. No glitter. The touch
 warp is the current Crime's (mask, field and gradient all sampled at the warped coordinates).
 
 **Font.** Crime's header font (VelomiJuice) is a thin brush script with one weight, so the weight is part of the
@@ -259,8 +259,8 @@ gradient fill separated by an edge. 0.055 reads clearly at 14 dp; 0.08 starts to
 | Gradient contrast 0 / brightness floor 0 | Hue-only blocks still read because of the edge; the floor mostly protects the violet block. |
 | Weight 0 to 0.035 | Thin script strokes, weakest at 14 dp. |
 
-**Recommended values** (lab defaults): grain 0.07, glow strength 0.8 with radius 1.0x, edge opacity 0.9, edge width 0.5
-(halo threshold 0.4) with softness 1.2x, gradient contrast 1.0, brightness floor 0.30, extra weight (stroke) 0.055,
+**Recommended values** (lab defaults): grain 0.07, glow strength 0.9 with radius 0.4x (the first 1.0x was too big), edge opacity 0.9, edge width 0.5
+(halo threshold 0.4, falloff 0.75) with softness 1.6x, gradient contrast 1.0, brightness floor 0.30, extra weight (stroke) 0.055,
 fake italic 0 (the script is already slanted). Grain at card size and below could go to about 0.04.
 
 **What the port needs.** The lab shader draws the title on an opaque dark background; the app's shaders are emissive
@@ -272,3 +272,5 @@ edge come from the existing CPU field (`TitleFxField.kt`). The field for this va
 (`smearLen` about 0.02) and a glow and edge radius that scale with the text height, so `TitleFxConfig` gets new
 radius fields. Still API 33+ only, like the other titles. Cost is in the noise: two `sn` fields for the warp, one
 for the blocks, two `fbm` for the liquid warp (the current Crime also does them), so it is comparable to today's Crime.
+
+**Round 2 (feedback):** glow radius cut from 1.0x to 0.4x, block transitions widened (each colour now blends over about half the range instead of a narrow band) and the edge changed from a near-black ring to a saturated violet with a wide falloff. Re-checked at 14 and 24 dp: still readable.
