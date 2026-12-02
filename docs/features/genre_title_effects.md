@@ -274,3 +274,5 @@ radius fields. Still API 33+ only, like the other titles. Cost is in the noise: 
 for the blocks, two `fbm` for the liquid warp (the current Crime also does them), so it is comparable to today's Crime.
 
 **Round 2 (feedback):** glow radius cut from 1.0x to 0.4x, block transitions widened (each colour now blends over about half the range instead of a narrow band) and the edge changed from a near-black ring to a saturated violet with a wide falloff. Re-checked at 14 and 24 dp: still readable.
+
+**Round 3:** the gradient looked weak because the blocks were not ordered like a heat map (mint, hot pink, light pink, violet) and the brightness floor washed colours towards white. Now ordered hot to cool (mint, light pink, hot pink, violet), the floor scales brightness instead of mixing white, and saturation is boosted by 18%. All four blocks show up over time. The Crime palette has only one cool bright colour (mint) and otherwise pinks and violets, so it will never be as varied as the Spotify reference (orange/yellow, green, violet).
