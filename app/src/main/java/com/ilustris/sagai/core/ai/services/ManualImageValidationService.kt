@@ -50,8 +50,7 @@ class ManualImageValidationService
                             ),
                         references = listOf(ImageReference(bitmap, "Candidate image to check")),
                         temperatureRandomness = 0.1f,
-                        requirement = ModelRequirement.MEDIUM,
-                        logEnabled = false,
+                        requirement = ModelRequirement.LOW,
                     )
                 if (verdict == null) {
                     ManualImageResult.Unavailable()

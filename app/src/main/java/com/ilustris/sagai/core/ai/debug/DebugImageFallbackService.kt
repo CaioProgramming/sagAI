@@ -1,6 +1,7 @@
 package com.ilustris.sagai.core.ai.debug
 
 import android.graphics.Bitmap
+import com.ilustris.sagai.BuildConfig
 import com.ilustris.sagai.core.ai.model.ManualImageContext
 import com.ilustris.sagai.core.ai.model.ManualImageResult
 import com.ilustris.sagai.core.ai.services.ManualImageValidationService
@@ -80,11 +81,20 @@ class DebugImageFallbackService
             if (waiting == null || prompt == null || _isValidating.value) return null
 
             _isValidating.value = true
-            val result =
+            val checked =
                 try {
                     validationService.validate(bitmap, prompt, context)
                 } finally {
                     _isValidating.value = false
+                }
+            // In debug a check that could not run must not block testing the flow: the image is kept.
+            // A real rejection still stands, so the verdict itself stays testable.
+            val result =
+                if (BuildConfig.DEBUG && checked is ManualImageResult.Unavailable) {
+                    Timber.w("DebugImageFallback: validation unavailable, accepting the image in debug")
+                    ManualImageResult.Accepted
+                } else {
+                    checked
                 }
 
             if (result is ManualImageResult.Accepted) {
