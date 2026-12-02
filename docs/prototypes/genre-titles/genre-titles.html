@@ -259,8 +259,8 @@
     var T = lift(hex2rgb(hex)), x = rgb2hsl(T), h = x[1] < 0.12 ? 320 : x[0];
     var c1, c2, c3, c4, glow, edge;
     if (hex.toLowerCase() === '#e91e63') {
-      c1 = hex2rgb('#7FFFEE'); c2 = hex2rgb('#FF6B9D'); c3 = hex2rgb('#E91E63'); c4 = hex2rgb('#9B5DE5');   // hot to cool, brightness falls monotonically like a heat map
-      glow = hex2rgb('#8F5BEA'); edge = hex2rgb('#2A0F5E');
+      c1 = hex2rgb('#7FFFEE'); c2 = hex2rgb('#FF6B9D'); c3 = hex2rgb('#E91E63'); c4 = hex2rgb('#C2185B');   // hot to cool, brightness falls monotonically like a heat map
+      glow = hex2rgb('#7FFFEE'); edge = hex2rgb('#1A0F2E');   // only Remote Config colours: shadow = palette[0], glow = palette[last]
     } else {
       c1 = hsl(h + 160, 0.9, 0.78); c2 = hsl(h, 0.9, 0.5); c3 = hsl(h, 0.95, 0.72); c4 = hsl(h + 75, 0.8, 0.6);
       glow = hsl(h + 80, 0.8, 0.55); edge = hsl(h + 80, 0.6, 0.1);
@@ -1316,7 +1316,7 @@ void main(){
   // [key, label, min, max, step, recommended, kind]; kind: '' = uniform, 'field' = rebuilds the glow/edge field, 'mask' = rebuilds the letters
   var HM_SPEC = [
     ['grain', 'Grão do filme', 0, 0.25, 0.01, 0.07, ''],
-    ['glow', 'Glow (força)', 0, 1.6, 0.05, 0.9, ''],
+    ['glow', 'Glow (força)', 0, 1.6, 0.05, 0.6, ''],
     ['glowR', 'Glow (raio)', 0.15, 2.2, 0.05, 0.4, 'field'],
     ['edge', 'Borda escura (opacidade)', 0, 1, 0.05, 0.9, ''],
     ['edgeW', 'Borda (largura)', 0, 1, 0.05, 0.5, ''],
