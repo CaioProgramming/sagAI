@@ -130,7 +130,14 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.App.Starting" />
+            android:theme="@style/Theme.App.Starting">
+            <!-- Lets the player send the image they made in the Gemini app straight into a waiting generation. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
 
         <!--
             Launcher icons. MainActivity is never the launcher entry itself: exactly one of these aliases

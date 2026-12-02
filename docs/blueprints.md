@@ -38,6 +38,7 @@ This document tracks all the AI prompt blueprints used in the Sagas application.
 | `lore_generation_blueprint` | The "Chronicler"—translates chat into permanent lore. | Lore | ✅ |
 | `saga_creation_quiz_blueprint` | Removed from the app on 1.20.0 (no creation quiz). The RC template can drop it after the release. | Saga | ⛔ |
 | `saga_end_credits_blueprint` | Synthesis of the entire saga's emotional and narrative arc. | Saga | ✅ |
+| `manual_image_validation_blueprint` | The "Art Director" for hand-made images—one multimodal call checks an image the player brought back from the Gemini app against `imagePrompt`, `genre`, `genreAesthetic` and `imageType`: `matchesPrompt`/`matchesStyle` (`ok`/`partial`/`fail`), `explicitContent`, `reason`. Lenient; fail-closed in the app when the call cannot run. Draft in `docs/feature_planning/manual_image_validation`, not yet published. | Saga | 📝 |
 | `icon_description_blueprint` | The "Art Director"—generates visual prompts for AI art. | Saga | ✅ |
 | `review_generation_blueprint` | Aggregates metrics and feedback for a saga review. | Saga | ✅ |
 | `story_briefing_blueprint` | The "Librarian"—summarizes the current state for the player. | Saga | ✅ |

@@ -487,7 +487,9 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideDebugImageFallbackService(): DebugImageFallbackService = DebugImageFallbackService()
+    fun provideDebugImageFallbackService(
+        validationService: com.ilustris.sagai.core.ai.services.ManualImageValidationService,
+    ): DebugImageFallbackService = DebugImageFallbackService(validationService)
 
     @Provides
     @Singleton
