@@ -229,12 +229,7 @@ fun DetailSectionView.InitialSection.miniSection(
                         }
                     }
 
-                    if (resume.completedActsCount < 1) {
-                        SagaSectionEmptyState(
-                            title = stringResource(R.string.saga_detail_acts_no_acts_title),
-                            subtitle = stringResource(R.string.saga_detail_acts_no_acts_subtitle),
-                        )
-                    } else if (resume.generatedBooks.isEmpty()) {
+                    if (resume.generatedBooks.isEmpty()) {
                         SagaSectionEmptyState(
                             title = stringResource(R.string.saga_detail_acts_no_books_title),
                             subtitle = stringResource(R.string.saga_detail_acts_no_books_subtitle),
@@ -530,10 +525,11 @@ fun DetailSectionView.InitialSection.miniSection(
 }
 
 @Composable
-private fun SagaSectionEmptyState(
+internal fun SagaSectionEmptyState(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    titleAlpha: Float = 1f,
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null,
 ) {
@@ -558,6 +554,7 @@ private fun SagaSectionEmptyState(
                 MaterialTheme.typography.titleMedium.copy(
                     fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                     fontWeight = FontWeight.SemiBold,
+                    color = contentColor.copy(alpha = titleAlpha),
                 ),
         )
         Text(

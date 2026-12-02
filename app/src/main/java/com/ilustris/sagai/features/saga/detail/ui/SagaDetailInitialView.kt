@@ -37,15 +37,12 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +61,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -256,7 +252,11 @@ fun SagaDetailInitialContent(
                     }
                 }
 
+                // chapter group only makes sense once a chapter has content; the chronicles also need a finished act
+                val hasBuiltChapter = resume.chapters.any { it.content.isNotEmpty() }
                 RequestSection.entries.filterNot { it == RequestSection.BRAIN }.forEach {
+                    if (it == RequestSection.CHAPTERS && !hasBuiltChapter) return@forEach
+                    if (it == RequestSection.ACTS && (!hasBuiltChapter || resume.completedActsCount < 1)) return@forEach
                     item(span = { GridItemSpan(columnCount) }) {
                         section.miniSection(
                             it,
@@ -358,6 +358,17 @@ fun SagaDetailInitialContent(
                                 textAlign = TextAlign.Center,
                             )
                         }
+                    }
+                }
+
+                if (resume.completedActsCount < 1) {
+                    item(span = { GridItemSpan(columnCount) }) {
+                        SagaSectionEmptyState(
+                            title = stringResource(R.string.saga_detail_acts_no_acts_title),
+                            subtitle = stringResource(R.string.saga_detail_acts_no_acts_subtitle),
+                            titleAlpha = 0.7f,
+                            modifier = Modifier.padding(vertical = 16.dp),
+                        )
                     }
                 }
             }
@@ -646,24 +657,12 @@ private fun EndedSagaTag(isEnded: Boolean) {
     }
 }
 
-private const val ABOUT_DESCRIPTION_PREVIEW_LENGTH = 160
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SagaAboutSection(
     saga: Saga,
     resume: SagaDetailResume,
     modifier: Modifier = Modifier,
 ) {
-    var showSheet by remember { mutableStateOf(false) }
-    val isTruncated = saga.description.length > ABOUT_DESCRIPTION_PREVIEW_LENGTH
-    val preview =
-        if (isTruncated) {
-            saga.description.take(ABOUT_DESCRIPTION_PREVIEW_LENGTH).trimEnd() + "…"
-        } else {
-            saga.description
-        }
-
     Column(modifier = modifier.padding(16.dp)) {
         Text(
             stringResource(R.string.saga_detail_about_title, saga.title),
@@ -677,29 +676,12 @@ private fun SagaAboutSection(
         Spacer(Modifier.height(8.dp))
 
         Text(
-            preview,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
+            saga.description,
             style =
                 MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                 ),
         )
-
-        if (isTruncated) {
-            Text(
-                stringResource(R.string.saga_detail_about_more),
-                style =
-                    MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                modifier =
-                    Modifier
-                        .padding(top = 4.dp)
-                        .clickable { showSheet = true },
-            )
-        }
 
         Spacer(Modifier.height(20.dp))
 
@@ -711,58 +693,6 @@ private fun SagaAboutSection(
             stringResource(R.string.saga_detail_about_created),
             saga.createdAt.formatDate(),
         )
-        SagaMetadataRow(
-            stringResource(R.string.saga_detail_about_theme),
-            stringResource(saga.genre.title),
-        )
-    }
-
-    if (showSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            Column(
-                Modifier
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 32.dp),
-            ) {
-                Text(
-                    saga.title,
-                    style =
-                        MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    saga.description,
-                    style =
-                        MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
-                            textAlign = TextAlign.Justify,
-                        ),
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                SagaMetadataRow(
-                    stringResource(R.string.saga_detail_about_playtime),
-                    resume.playtime.toPlaytimeFormat(),
-                )
-                SagaMetadataRow(
-                    stringResource(R.string.saga_detail_about_created),
-                    saga.createdAt.formatDate(),
-                )
-                SagaMetadataRow(
-                    stringResource(R.string.saga_detail_about_theme),
-                    stringResource(saga.genre.title),
-                )
-            }
-        }
     }
 }
 
