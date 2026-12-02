@@ -6,6 +6,8 @@ import com.ilustris.sagai.core.ai.model.ManualImageContext
 import com.ilustris.sagai.core.ai.model.ManualImageResult
 import com.ilustris.sagai.core.ai.services.ManualImageValidationService
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,30 +82,35 @@ class DebugImageFallbackService
             val waiting = pendingContinuation
             if (waiting == null || prompt == null || _isValidating.value) return null
 
-            _isValidating.value = true
-            val checked =
-                try {
-                    validationService.validate(bitmap, prompt, context)
-                } finally {
-                    _isValidating.value = false
-                }
-            // In debug a check that could not run must not block testing the flow: the image is kept.
-            // A real rejection still stands, so the verdict itself stays testable.
-            val result =
-                if (BuildConfig.DEBUG && checked is ManualImageResult.Unavailable) {
-                    Timber.w("DebugImageFallback: validation unavailable, accepting the image in debug")
-                    ManualImageResult.Accepted
-                } else {
-                    checked
-                }
+            // The caller lives in the panel's composition, which leaves when the island collapses.
+            // The check and the hand-off must outlive it, or collapsing mid-check cancels the
+            // validation and drops an image the player already chose.
+            return withContext(NonCancellable) {
+                _isValidating.value = true
+                val checked =
+                    try {
+                        validationService.validate(bitmap, prompt, context)
+                    } finally {
+                        _isValidating.value = false
+                    }
+                // In debug a check that could not run must not block testing the flow: the image is kept.
+                // A real rejection still stands, so the verdict itself stays testable.
+                val result =
+                    if (BuildConfig.DEBUG && checked is ManualImageResult.Unavailable) {
+                        Timber.w("DebugImageFallback: validation unavailable, accepting the image in debug")
+                        ManualImageResult.Accepted
+                    } else {
+                        checked
+                    }
 
-            if (result is ManualImageResult.Accepted) {
-                // The wait may have ended (cancelled, replaced by a newer request) while the check ran.
-                if (pendingContinuation !== waiting) return null
-                clearPending(waiting)
-                waiting.resume(bitmap)
+                if (result is ManualImageResult.Accepted) {
+                    // The wait may have ended (cancelled, replaced by a newer request) while the check ran.
+                    if (pendingContinuation !== waiting) return@withContext null
+                    clearPending(waiting)
+                    waiting.resume(bitmap)
+                }
+                result
             }
-            return result
         }
 
         fun hasPendingRequest(): Boolean = pendingContinuation != null
