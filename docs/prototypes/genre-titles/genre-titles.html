@@ -768,13 +768,22 @@ void main(){
   float m0 = mix(m0r * (1. - smoothstep(.5, .9, texture2D(uS, uv).b)), m0r, filled) * written;
   float g = clamp((uv.y - (uTextY - uTextH * .5)) / uTextH, 0., 1.);
 
-  // heat map in text-height units, so the same 3-4 blocks span the word at any size
-  vec2 hp = vec2((uv.x - uTx.x) * asp / max(uTextH, .02), g);
-  vec2 nq = vec2(hp.x * 1.25 + uTime * .035, hp.y * 1.1) + tf.yz * .35;
-  vec2 wp = vec2(sn(nq * .7 + vec2(0., uTime * .03)) - .5, sn(nq * .7 + vec2(8.3, -uTime * .03)) - .5);
-  float v = sn(nq + wp * 2.2 * dist + vec2(0., 3.1)) + tf.x * .35;
-  v = clamp((v - .5) * 2.6 + .5, 0., 1.);   // smooth noise clusters around .5: stretch it so all four blocks show up
-  vec3 col = heat(v);
+  // mesh-style heat map: four colour blobs drift across the word and every pixel is the weighted average of all of them,
+  // so neighbouring colours always overlap and blend (no bands). x is a fraction of the word, y is in text heights.
+  float Wt = max((uTx.y - uTx.x) * asp / max(uTextH, .02), 1.);
+  vec2 hq = vec2((uv.x - uTx.x) / max(uTx.y - uTx.x, .01), g);
+  vec2 hw = vec2(sn(hq * vec2(2.2, 1.6) + vec2(uTime * .04, 0.)) - .5, sn(hq * vec2(2.2, 1.6) + vec2(7.3, -uTime * .04)) - .5);
+  hq += hw * vec2(.30, 1.1) * dist + tf.yz * vec2(.06, .35);
+  float fx = hq.x, fy = hq.y; vec3 acc = vec3(0.); float ws = 1e-4;
+  for (int bi = 0; bi < 4; bi++) {
+    float fi = float(bi);
+    vec3 bc = bi == 0 ? uC1 : (bi == 1 ? uC2 : (bi == 2 ? uC3 : uC4));
+    vec2 cc = vec2(.14 + .24 * fi + .14 * sin(uTime * .11 + fi * 2.3) + tf.x * .08, .5 + .5 * sin(uTime * .08 + fi * 1.9));
+    vec2 dd = vec2((fx - cc.x) / .30, (fy - cc.y) / .85);
+    float wgt = exp(-dot(dd, dd)) + .015;
+    acc += bc * wgt; ws += wgt;
+  }
+  vec3 col = acc / ws;
   // brightness first: pull every block towards a common luminance (contrast 0) or away from it (above 1), then lift to a floor
   float L0 = lum(col);
   col = clamp(col * (max(mix(.55, L0, uHM.w), .03) / max(L0, .03)), 0., 1.);
