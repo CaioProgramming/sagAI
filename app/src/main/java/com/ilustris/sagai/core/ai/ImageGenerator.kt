@@ -3,7 +3,6 @@ package com.ilustris.sagai.core.ai
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
-import com.ilustris.sagai.BuildConfig
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
 import com.ilustris.sagai.core.ai.key.ApiUsageTracker
 import com.ilustris.sagai.core.ai.key.UserApiKeyStore
@@ -98,10 +97,9 @@ class ImageGeneratorImpl
                                     ).also { apiUsageTracker.record(model, it.usageMetadata) }
                             }
                         } catch (e: QuotaExhaustedException) {
-                            // Same debug escape hatch as the 403/429 branch below: a spent image
-                            // quota shouldn't dead-end testing the flow around it.
-                            if (BuildConfig.DEBUG) return@run null
-                            throw e
+                            // Same manual escape hatch as the 403/429 branch below: a spent image
+                            // quota shouldn't dead-end the player, who can still make it by hand.
+                            return@run null
                         } catch (e: GeminiHttpException) {
                             // Every image model is "Not available" on the Gemini free tier, so a
                             // key without billing fails here and nowhere else. Detected by which
@@ -115,11 +113,10 @@ class ImageGeneratorImpl
                                         BillableFeature.IMAGE_GENERATION,
                                     ),
                                 )
-                                // In debug this is the common case, not an exception — a dev key is
-                                // usually free tier. Falling through to the manual island keeps the
-                                // rest of the flow testable instead of dead-ending on a limit that
-                                // has nothing to do with the code under test.
-                                if (BuildConfig.DEBUG) return@run null
+                                // Not an exception but the common case — a key without billing is
+                                // usually free tier. Falling through to the manual island lets the
+                                // player make the image in the Gemini app instead of dead-ending.
+                                return@run null
                             }
                             throw e
                         }
@@ -143,11 +140,7 @@ class ImageGeneratorImpl
                         ?.let(::decodeBitmap)
                 }
 
-            return apiBitmap ?: if (BuildConfig.DEBUG) {
-                debugImageFallbackService.awaitManualImage(trimmedPrompt)
-            } else {
-                null
-            }
+            return apiBitmap ?: debugImageFallbackService.awaitManualImage(trimmedPrompt)
         }
 
         private fun decodeBitmap(base64: String): Bitmap? =

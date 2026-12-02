@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.ilustris.sagai.BuildConfig
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -21,8 +20,6 @@ fun ManualImageFallbackSheet(
     debugImageFallbackService: DebugImageFallbackService,
     onDismiss: () -> Unit,
 ) {
-    if (!BuildConfig.DEBUG) return
-
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(

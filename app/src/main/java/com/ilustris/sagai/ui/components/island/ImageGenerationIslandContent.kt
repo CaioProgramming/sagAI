@@ -21,7 +21,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.ilustris.sagai.BuildConfig
 import com.ilustris.sagai.R
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
 import com.ilustris.sagai.core.ai.model.ImageType
@@ -91,18 +90,16 @@ class ImageGenerationIslandContent(
             }
 
             is AwaitingManualFallback -> {
-                if (BuildConfig.DEBUG) {
-                    ManualImageFallbackContent(
-                        prompt = state.prompt,
-                        debugImageFallbackService = debugImageFallbackService,
-                        onSubmitted = { scope.onCollapse() },
-                        onCancel = onCancel,
-                        scrollEnabled = false,
-                        autoCopyPrompt = true,
-                        showHeader = false,
-                        compact = true,
-                    )
-                }
+                ManualImageFallbackContent(
+                    prompt = state.prompt,
+                    debugImageFallbackService = debugImageFallbackService,
+                    onSubmitted = { scope.onCollapse() },
+                    onCancel = onCancel,
+                    scrollEnabled = false,
+                    autoCopyPrompt = true,
+                    showHeader = false,
+                    compact = true,
+                )
             }
 
             ImageGenerationUiState.Idle -> {
