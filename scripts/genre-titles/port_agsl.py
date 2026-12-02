@@ -3,7 +3,8 @@
     python3 scripts/genre-titles/port_agsl.py [LAB_HTML] [OUT_DIR] [--only FIRE,CYBER,...]
 
 Defaults: the lab in docs/prototypes/genre-titles/genre-titles.html and app/src/main/assets.
---only rewrites just those shaders (lab names: FIRE HORROR COWBOY SHINOBI CRIME HEROES CYBER SPACE PUNK).
+--only rewrites just those shaders (lab names: FIRE HORROR COWBOY SHINOBI CRIMEHEAT HEROES CYBER SPACE PUNK).
+CRIMEHEAT writes genre_title_crime.agsl; the lab's older FS_CRIME (iridescent gradient) is kept for comparison but no longer ported.
 Edit the FS_* template literals in the lab, try them in a browser, then run this script. See
 docs/features/genre_title_effects.md ("Editing a shader").
 """
@@ -25,7 +26,7 @@ def tpl(name):
     m=re.search(r"var "+name+r" = (?:COMMON \+ )?`(.*?)`;", src, re.S)
     return m.group(1)
 COMMON=tpl('COMMON')
-BODIES={g:tpl('FS_'+g) for g in ['FIRE','HORROR','COWBOY','SHINOBI','CRIME','HEROES','CYBER','SPACE','PUNK']}
+BODIES={g:tpl('FS_'+g) for g in ['FIRE','HORROR','COWBOY','SHINOBI','CRIMEHEAT','HEROES','CYBER','SPACE','PUNK']}
 # genres drawn inside a CRT screen keep crtScreen() from COMMON
 CRT={'CYBER','SPACE'}
 
@@ -45,7 +46,7 @@ COVER={
  'HORROR':"max(m0, drip)",
  'COWBOY':"m0",
  'SHINOBI':"max(m0, inBand)",
- 'CRIME':"m0",
+ 'CRIMEHEAT':"m0",   # unused: the heat-map shader composes its own premultiplied layers (see with_cover)
  'HEROES':"max(max(m0, ext * ea * (1. - m0)), ol)",
  # the CRT screen is dark glass: it must cover what is behind it, not only glow
  'CYBER':"max(max(max(mR, mG), mB), sOn * .85)",
@@ -53,6 +54,14 @@ COVER={
  'PUNK':"max(max(cG.a, cR.a), cB.a)",
 }
 def with_cover(genre, g):
+    if genre == 'CRIMEHEAT':
+        # the shader already builds premultiplied light + dark layers (P, A); drop the two lab-only lines that composite over the
+        # Crime background and draw them transparently, faded by the box
+        g = re.sub(r"\n[^\n]*LAB-ONLY: composite[^\n]*", "", g)
+        g = re.sub(r"\n[^\n]*gl_FragColor = vec4\(boxed\(outc, uv\), 1\.\);[^\n]*LAB-ONLY[^\n]*",
+                   "\n  float bm = boxMask(uv);\n  gl_FragColor = vec4(P * bm, A * bm);", g)
+        assert "bm = boxMask" in g
+        return g
     ret="gl_FragColor = vec4(boxed(outc, uv), 1.);"
     assert ret in g, genre
     return g.replace(ret,"float fxCov = (%s) * boxMask(uv);\n  %s"%(COVER[genre], "gl_FragColor = vec4(finishRgb(boxed(outc, uv)), finishA(boxed(outc, uv), fxCov));"))
@@ -80,6 +89,7 @@ def to_agsl(genre):
     body=with_cover(genre, emissive(BODIES[genre]))
     # finishers
     body=body.replace("gl_FragColor = vec4(finishRgb(boxed(outc, uv)), finishA(boxed(outc, uv), fxCov));","return finish(boxed(outc, uv), fxCov);")
+    body=body.replace("gl_FragColor = vec4(P * bm, A * bm);","return half4(half3(clamp(P * bm, 0.0, 1.0)), half(clamp(A * bm, 0.0, 1.0)));")
     # main signature
     body=body.replace("void main(){","half4 main(float2 fragCoord){\n  float2 uv = float2(fragCoord.x / uRes.x, 1.0 - fragCoord.y / uRes.y);")
     body=re.sub(r"vec2 uv = vUv;\s*","",body)
@@ -110,7 +120,7 @@ half4 finish(float3 c, float cov) {
     full=full.replace("uniform float3 uC1, uC2, uC3, uC4, uHalo, uText, uOpt;","uniform float3 uC1, uC2, uC3, uC4, uHalo, uText, uOpt;")
     return full
 # lab shader name -> genre asset name
-ASSETS={'FIRE':'fantasy','HORROR':'horror','COWBOY':'cowboy','SHINOBI':'shinobi','CRIME':'crime','HEROES':'heroes',
+ASSETS={'FIRE':'fantasy','HORROR':'horror','COWBOY':'cowboy','SHINOBI':'shinobi','CRIMEHEAT':'crime','HEROES':'heroes',
         'CYBER':'cyberpunk','SPACE':'space_opera','PUNK':'punk_rock'}
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True)

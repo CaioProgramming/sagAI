@@ -792,17 +792,19 @@ void main(){
   col = mix(vec3(lum(col)), col, 1.18);                                       // a little more saturation
   col = mix(vec3(1.), col, ign);
 
-  // glow from the blurred letter mask (field G), then the deep violet edge (field B) between glow and letters
-  vec3 bg = vec3(.05, .025, .08);
-  vec3 outc = bg + uText * clamp(S.g, 0., 1.) * uHM.y * uIntensity * 1.1 * ign;
-  float edgeA = smoothstep(uHM2.y, uHM2.y + .75, S.b) * uHM.z * ign;   // wide falloff: the edge reads as a soft deep-violet glow, not a ring
-  outc = mix(outc, uHalo, clamp(edgeA, 0., 1.));
-  outc = mix(outc, col, m0);
-  outc *= 1. - .35 * dot(uv - .5, uv - .5);
-  // film grain over everything (letters, edge, glow): additive on darks, multiplicative on lights
+  // Layers as premultiplied colour + alpha, so the app can draw them over a transparent layer:
+  // glow (light, from the blurred letter mask: field G), then the deep edge (field B) between glow and letters, then the letters.
+  vec3 P = min(uText * clamp(S.g, 0., 1.) * uHM.y * uIntensity * 1.1 * ign, vec3(1.));
+  float A = max(P.r, max(P.g, P.b));
+  float edgeA = clamp(smoothstep(uHM2.y, uHM2.y + .75, S.b) * uHM.z * ign, 0., 1.);   // wide falloff: a soft deep glow, not a ring
+  P = uHalo * edgeA + P * (1. - edgeA); A = edgeA + A * (1. - edgeA);
+  P = col * m0 + P * (1. - m0); A = m0 + A * (1. - m0);
+  P *= 1. - .35 * dot(uv - .5, uv - .5);
+  // film grain over everything (letters, edge, glow): additive on darks, multiplicative on lights, only where there is something
   float gr = hash(uv * uRes + fract(floor(uTime * 24.) / 24.) * 91.7) - .5;
-  outc = outc * (1. + gr * uHM.x * 1.8) + gr * uHM.x * .5;
-  gl_FragColor = vec4(boxed(outc, uv), 1.);
+  P = min(clamp(P * (1. + gr * uHM.x * 1.8) + gr * uHM.x * .5 * A, 0., 1.), vec3(A));   // premultiplied colour never exceeds alpha
+  vec3 outc = vec3(.05, .025, .08) * (1. - A) + P;   // LAB-ONLY: composite over the Crime background
+  gl_FragColor = vec4(boxed(outc, uv), 1.);          // LAB-ONLY
 }`;
 
   var FS_HEROES = COMMON + `

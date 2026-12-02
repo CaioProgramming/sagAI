@@ -180,33 +180,45 @@ private fun paletteShinobi(color: Color): TitleFxPalette {
     )
 }
 
-/** Crime uses the remote palette `[bg, deep, pink, hot, light, mint]` when it is long enough. */
+/**
+ * Crime heat map (lab tab "Crime · mapa de calor"): four colour blobs, a glow (`text`) and a deep edge (`halo`).
+ * Extended remote palette `[bg, deep, pink, hot, light, mint, yellow, violet, blue]` (9+ entries): blocks are
+ * yellow, light pink, violet and blue, the glow is the blue lightened and the edge is the first colour.
+ * The older 6-colour palette still works: mint, light pink, hot pink and pink blocks with a mint glow.
+ */
 private fun paletteCrime(
     color: Color,
     remote: List<Color>,
 ): TitleFxPalette {
-    val t = lift(rgb(color))
-    if (remote.size >= 6) {
-        val c2 = rgb(remote[4])
+    if (remote.size >= 9) {
         return TitleFxPalette(
-            text = t,
-            c1 = rgb(remote[3]),
-            c2 = c2,
-            c3 = rgb(remote[5]),
-            c4 = lift(rgb(remote[1])),
-            halo = c2,
+            text = mix(rgb(remote[8]), WHITE, 0.12f),
+            c1 = rgb(remote[6]),
+            c2 = rgb(remote[4]),
+            c3 = rgb(remote[7]),
+            c4 = rgb(remote[8]),
+            halo = rgb(remote[0]),
         )
     }
-    val x = rgb2hsl(t)
+    if (remote.size >= 6) {
+        return TitleFxPalette(
+            text = rgb(remote[5]),
+            c1 = rgb(remote[5]),
+            c2 = rgb(remote[4]),
+            c3 = rgb(remote[3]),
+            c4 = rgb(remote[2]),
+            halo = rgb(remote[0]),
+        )
+    }
+    val x = rgb2hsl(lift(rgb(color)))
     val h = if (x[1] < 0.12f) 320f else x[0]
-    val c2 = hsl(h, 1f, 0.62f)
     return TitleFxPalette(
-        text = t,
-        c1 = hsl(h - 60f, 1f, 0.58f),
-        c2 = c2,
-        c3 = hsl(h + 45f, 1f, 0.66f),
-        c4 = hsl(h + 90f, 0.95f, 0.7f),
-        halo = c2,
+        text = hsl(h + 80f, 0.8f, 0.55f),
+        c1 = hsl(h + 160f, 0.9f, 0.78f),
+        c2 = hsl(h, 0.9f, 0.5f),
+        c3 = hsl(h, 0.95f, 0.72f),
+        c4 = hsl(h + 75f, 0.8f, 0.6f),
+        halo = hsl(h + 80f, 0.6f, 0.1f),
     )
 }
 
