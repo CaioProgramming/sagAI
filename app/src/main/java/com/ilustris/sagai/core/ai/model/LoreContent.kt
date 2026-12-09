@@ -5,6 +5,7 @@ import com.ilustris.sagai.features.chapter.data.model.Chapter
 import com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone
 import com.ilustris.sagai.features.saga.chat.data.model.SceneSummary
 import com.ilustris.sagai.features.timeline.data.model.NotableExchange
+import com.ilustris.sagai.features.timeline.data.model.withoutBrokenLines
 import com.ilustris.sagai.features.timeline.data.model.Timeline
 
 data class LoreContent(
@@ -45,7 +46,7 @@ data class GeneratedTimeline(
             emotionalTone = emotionalTone ?: existing.emotionalTone,
             sceneSummary = sceneSummary ?: existing.sceneSummary,
             currentObjective = currentObjective ?: existing.currentObjective,
-            notableExchanges = notableExchanges.takeIf { it.isNotEmpty() } ?: existing.notableExchanges,
+            notableExchanges = notableExchanges.withoutBrokenLines().takeIf { it.isNotEmpty() } ?: existing.notableExchanges,
         )
 }
 
