@@ -1,5 +1,6 @@
 package com.ilustris.sagai.core.ai.model
 
+import android.graphics.Bitmap
 import com.ilustris.sagai.features.newsaga.data.model.Genre
 
 /**
@@ -53,3 +54,35 @@ fun ManualImageVerdict.toResult(): ManualImageResult =
     } else {
         ManualImageResult.Accepted
     }
+
+/** What the scan dialog shows while a submitted image is checked. [genre] tints the success glow. */
+sealed interface ManualImageValidationState {
+    data object Idle : ManualImageValidationState
+
+    sealed interface Showing : ManualImageValidationState {
+        val bitmap: Bitmap
+        val genre: Genre?
+    }
+
+    data class Scanning(
+        override val bitmap: Bitmap,
+        override val genre: Genre?,
+    ) : Showing
+
+    data class Accepted(
+        override val bitmap: Bitmap,
+        override val genre: Genre?,
+    ) : Showing
+
+    /** [reason] may be blank; the dialog then falls back to a generic message. */
+    data class Rejected(
+        override val bitmap: Bitmap,
+        override val genre: Genre?,
+        val reason: String,
+    ) : Showing
+
+    data class Unavailable(
+        override val bitmap: Bitmap,
+        override val genre: Genre?,
+    ) : Showing
+}

@@ -105,39 +105,15 @@ fun ManualImageFallbackContent(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    val isValidating by debugImageFallbackService.isValidating.collectAsState()
-    var rejection by remember { mutableStateOf<String?>(null) }
-
-    // One road for every way an image arrives (picker, clipboard): it is checked, and only an
-    // accepted one closes the panel. A rejected image stays here with its reason, so the player
-    // can try another without the generation being lost.
+    // One road for every way an image arrives: the service checks it and the app-wide scan dialog
+    // shows the outcome, so this panel only has to hand the image over (it may collapse mid-check).
     fun submitImage(bitmap: Bitmap?) {
         if (bitmap == null) {
-            rejection = context.getString(R.string.debug_image_fallback_pick_error)
+            Toast.makeText(context, R.string.debug_image_fallback_pick_error, Toast.LENGTH_LONG).show()
             return
         }
-        rejection = null
         scope.launch {
-            when (val result = debugImageFallbackService.submit(bitmap)) {
-                ManualImageResult.Accepted -> {
-                    onSubmitted()
-                }
-
-                is ManualImageResult.Rejected -> {
-                    rejection =
-                        result.reason.ifBlank {
-                            context.getString(R.string.manual_image_rejected_default)
-                        }
-                }
-
-                is ManualImageResult.Unavailable -> {
-                    rejection = context.getString(R.string.manual_image_validation_unavailable)
-                }
-
-                null -> {
-                    rejection = context.getString(R.string.manual_image_nothing_pending)
-                }
-            }
+            if (debugImageFallbackService.submit(bitmap) is ManualImageResult.Accepted) onSubmitted()
         }
     }
 
@@ -221,31 +197,12 @@ fun ManualImageFallbackContent(
             )
         }
 
-        if (isValidating) {
-            Text(
-                text = stringResource(R.string.manual_image_validating),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        rejection?.takeIf { !isValidating }?.let { message ->
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
         TextButton(
             onClick = {
                 photoPickerLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                 )
             },
-            enabled = !isValidating,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
         ) {
