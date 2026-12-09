@@ -71,7 +71,6 @@ import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.ilustris.sagai.core.file.readUriAsBitmap
-import com.ilustris.sagai.core.ai.model.ManualImageResult
 import android.widget.Toast
 import com.ilustris.sagai.core.ai.key.ApiKeyState
 import com.ilustris.sagai.core.ai.key.UserApiKeyStore
@@ -107,8 +106,8 @@ import com.ilustris.sagai.features.saga.chat.data.usecase.ChatGenerationService
 import com.ilustris.sagai.ui.components.ApiKeyTroubleSheet
 import com.ilustris.sagai.ui.components.BlurProvider
 import com.ilustris.sagai.ui.components.BlurTarget
+import com.ilustris.sagai.ui.components.ManualImageScanDialog
 import com.ilustris.sagai.ui.components.UnexpectedErrorScreen
-import com.ilustris.sagai.ui.components.FeatureNeedsBillingSheet
 import com.ilustris.sagai.ui.components.SagaSnackBar
 import com.ilustris.sagai.core.database.backup.SagasArchive
 import com.ilustris.sagai.core.database.backup.SagasArchiveService
@@ -610,6 +609,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalIslandInsets provides islandInsets) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         BlurProvider {
+                            ManualImageScanDialog(debugImageFallbackService)
                             Scaffold(
                                 modifier =
                                     Modifier
@@ -907,12 +907,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        if (activeSideEffect is SideEffect.FeatureNeedsBilling) {
-                            FeatureNeedsBillingSheet(
-                                onDismiss = { activeSideEffect = null },
-                            )
-                        }
-
                         // Key trouble is state, not an event: a rejected key or a spent daily
                         // quota is still true after a backgrounded app comes back, so these read
                         // from the store rather than from SideEffectService's replay-less flow,
@@ -947,25 +941,13 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             val bitmap = withContext(Dispatchers.IO) { readUriAsBitmap(uri) }
+            // Accepted, rejected or unavailable is shown by the scan dialog; only the cases that
+            // never reach the check need a word here.
             val message =
-                when (val result = bitmap?.let { debugImageFallbackService.submit(it) }) {
-                    ManualImageResult.Accepted -> {
-                        null
-                    }
-
-                    is ManualImageResult.Rejected -> {
-                        result.reason.ifBlank { getString(R.string.manual_image_rejected_default) }
-                    }
-
-                    is ManualImageResult.Unavailable -> {
-                        getString(R.string.manual_image_validation_unavailable)
-                    }
-
-                    null -> {
-                        getString(
-                            if (bitmap == null) R.string.debug_image_fallback_pick_error else R.string.manual_image_nothing_pending,
-                        )
-                    }
+                when {
+                    bitmap == null -> getString(R.string.debug_image_fallback_pick_error)
+                    debugImageFallbackService.submit(bitmap) == null -> getString(R.string.manual_image_nothing_pending)
+                    else -> null
                 }
             message?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
         }

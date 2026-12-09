@@ -386,7 +386,7 @@
     <string name="messages_count_label">%s messages</string>
     <string name="debug_controls">Debug controls</string>
     <string name="debug_image_fallback_title">Test environment</string>
-    <string name="debug_image_fallback_subtitle">To generate this image, copy the prompt below, open Gemini to create and review it, then choose the image to use in the app.</string>
+    <string name="debug_image_fallback_subtitle">To generate this image, copy the prompt below, open Gemini to create it, then bring the image back here, choosing it from your gallery or sharing it to Sagas.</string>
     <string name="debug_image_fallback_prompt_card_title">Image prompt</string>
     <string name="debug_image_fallback_copy_prompt">Copy prompt</string>
     <string name="debug_image_fallback_expand_prompt">Show full prompt</string>
@@ -396,6 +396,7 @@
     <string name="debug_image_fallback_pick_image">Choose image</string>
     <string name="debug_image_fallback_prompt_copied">Prompt copied!</string>
     <string name="debug_image_fallback_pick_error">Could not load this image. Try another one.</string>
+    <string name="manual_image_dialog_ok">OK</string>
     <string name="manual_image_validating">Checking the image…</string>
     <string name="manual_image_rejected_default">This image doesn\'t seem to match what was asked. Try another one.</string>
     <string name="manual_image_validation_unavailable">Couldn\'t check the image right now. Try again in a moment.</string>
@@ -506,7 +507,7 @@
     <string name="character_stat_age">Age</string>
     <string name="character_generating">Generating %1$s…</string>
     <string name="image_generation_default_label">Generating image…</string>
-    <string name="image_generation_awaiting_manual">Awaiting manual image</string>
+    <string name="image_generation_awaiting_manual">Create the image on Gemini</string>
     <string name="image_generation_queue_badge">+%1$d queued</string>
     <string name="image_generation_panel_expand">Expand image generation panel</string>
     <string name="image_generation_panel_collapse">Collapse image generation panel</string>
@@ -1065,8 +1066,6 @@
     <string name="quota_cooldown_reasoning">Per-minute limit on your key. Resuming in %1$s</string>
     <string name="quota_daily_notice_title">Daily limit reached on your key</string>
     <string name="quota_daily_notice_message">New generations come back at %1$s. Your sagas stay readable in the meantime.</string>
-    <string name="feature_needs_billing_title">Image generation needs a paid Google project</string>
-    <string name="feature_needs_billing_message">Image generation is not part of the free tier, so no image model works there. Your key still writes the story just fine. Illustrations need billing switched on for your project.</string>
     <string name="api_key_learn_more">See your usage limits</string>
     <!-- BYOK: usage board -->
     <string name="api_usage_title">Usage today</string>

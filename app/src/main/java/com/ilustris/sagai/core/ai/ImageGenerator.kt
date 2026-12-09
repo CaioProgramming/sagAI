@@ -10,13 +10,10 @@ import com.ilustris.sagai.core.ai.model.GeminiContent
 import com.ilustris.sagai.core.ai.model.GeminiGenerationConfig
 import com.ilustris.sagai.core.ai.model.GeminiPart
 import com.ilustris.sagai.core.ai.model.GeminiRequest
-import com.ilustris.sagai.core.data.BillableFeature
 import com.ilustris.sagai.core.data.RequestResult
-import com.ilustris.sagai.core.data.SideEffect
 import com.ilustris.sagai.core.data.executeRequest
 import com.ilustris.sagai.core.network.GeminiApiClient
 import com.ilustris.sagai.core.network.GeminiHttpException
-import com.ilustris.sagai.core.services.SideEffectService
 import com.ilustris.sagai.core.utils.toJsonFormat
 import timber.log.Timber
 import javax.inject.Inject
@@ -46,7 +43,6 @@ class ImageGeneratorImpl
         private val debugImageFallbackService: DebugImageFallbackService,
         private val geminiApiClient: GeminiApiClient,
         private val userApiKeyStore: UserApiKeyStore,
-        private val sideEffectService: SideEffectService,
         private val mediaModelResolver: MediaModelResolver,
         private val apiUsageTracker: ApiUsageTracker,
     ) : ImageGenerator {
@@ -108,14 +104,9 @@ class ImageGeneratorImpl
                             // "your key was rejected" or "daily limit reached" — alarming, and
                             // both untrue. The same key still writes text fine.
                             if (e.code == 403 || e.code == 429) {
-                                sideEffectService.emit(
-                                    SideEffect.FeatureNeedsBilling(
-                                        BillableFeature.IMAGE_GENERATION,
-                                    ),
-                                )
                                 // Not an exception but the common case — a key without billing is
-                                // usually free tier. Falling through to the manual island lets the
-                                // player make the image in the Gemini app instead of dead-ending.
+                                // usually free tier. Falling through to the manual island is the
+                                // expected route: the player makes the image in the Gemini app.
                                 return@run null
                             }
                             throw e

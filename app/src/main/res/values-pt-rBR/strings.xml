@@ -346,7 +346,7 @@
     <string name="messages_count_label">%s mensagens</string>
     <string name="debug_controls">Controles de depuração</string>
     <string name="debug_image_fallback_title">Ambiente de teste</string>
-    <string name="debug_image_fallback_subtitle">Para gerar a imagem, copie o prompt abaixo, abra o Gemini para criar e validar, e depois escolha a imagem aqui no app.</string>
+    <string name="debug_image_fallback_subtitle">Para gerar esta imagem, copie o prompt abaixo, abra o Gemini para criá-la e traga a imagem de volta, escolhendo na galeria ou compartilhando com o Sagas.</string>
     <string name="debug_image_fallback_prompt_card_title">Prompt da imagem</string>
     <string name="debug_image_fallback_copy_prompt">Copiar prompt</string>
     <string name="debug_image_fallback_expand_prompt">Ver prompt completo</string>
@@ -356,6 +356,7 @@
     <string name="debug_image_fallback_pick_image">Escolher imagem</string>
     <string name="debug_image_fallback_prompt_copied">Prompt copiado!</string>
     <string name="debug_image_fallback_pick_error">Não foi possível carregar essa imagem. Tente outra.</string>
+    <string name="manual_image_dialog_ok">OK</string>
     <string name="manual_image_validating">Verificando a imagem…</string>
     <string name="manual_image_rejected_default">Essa imagem não parece corresponder ao que foi pedido. Tente outra.</string>
     <string name="manual_image_validation_unavailable">Não foi possível verificar a imagem agora. Tente de novo em instantes.</string>
@@ -730,7 +731,7 @@
     <string name="character_stat_age">Idade</string>
     <string name="character_generating">Gerando %1$s…</string>
     <string name="image_generation_default_label">Gerando imagem…</string>
-    <string name="image_generation_awaiting_manual">Aguardando imagem manual</string>
+    <string name="image_generation_awaiting_manual">Crie a imagem no Gemini</string>
     <string name="image_generation_queue_badge">+%1$d na fila</string>
     <string name="image_generation_panel_expand">Expandir painel de geração de imagem</string>
     <string name="image_generation_panel_collapse">Recolher painel de geração de imagem</string>
@@ -1053,8 +1054,6 @@
     <string name="quota_cooldown_reasoning">Limite por minuto da sua chave. Retomando em %1$s</string>
     <string name="quota_daily_notice_title">Limite diário da sua chave atingido</string>
     <string name="quota_daily_notice_message">Novas gerações voltam às %1$s. Suas sagas continuam legíveis enquanto isso.</string>
-    <string name="feature_needs_billing_title">Gerar imagem exige projeto Google pago</string>
-    <string name="feature_needs_billing_message">Gerar imagem não faz parte do plano gratuito, então nenhum modelo de imagem funciona nele. Sua chave continua escrevendo a história normalmente. As ilustrações precisam de faturamento ativo no seu projeto.</string>
     <string name="api_key_learn_more">Ver seus limites de uso</string>
     <!-- BYOK: painel de uso -->
     <string name="api_usage_title">Uso de hoje</string>

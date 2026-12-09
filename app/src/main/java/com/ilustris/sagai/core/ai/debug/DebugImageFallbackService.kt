@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import com.ilustris.sagai.BuildConfig
 import com.ilustris.sagai.core.ai.model.ManualImageContext
 import com.ilustris.sagai.core.ai.model.ManualImageResult
+import com.ilustris.sagai.core.ai.model.ManualImageValidationState
 import com.ilustris.sagai.core.ai.services.ManualImageValidationService
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.NonCancellable
@@ -40,9 +41,18 @@ class DebugImageFallbackService
         private val _pendingPrompt = MutableStateFlow<String?>(null)
         val pendingPrompt: StateFlow<String?> = _pendingPrompt.asStateFlow()
 
-        /** True while a submitted image is being checked, so the UI can show progress and ignore a second tap. */
-        private val _isValidating = MutableStateFlow(false)
-        val isValidating: StateFlow<Boolean> = _isValidating.asStateFlow()
+        /**
+         * Where the check of a submitted image stands. Observed by the app-wide scan dialog, so it
+         * survives the island collapsing; the dialog calls [acknowledgeValidation] when it is done.
+         */
+        private val _validation = MutableStateFlow<ManualImageValidationState>(ManualImageValidationState.Idle)
+        val validation: StateFlow<ManualImageValidationState> = _validation.asStateFlow()
+
+        fun acknowledgeValidation() {
+            if (_validation.value !is ManualImageValidationState.Scanning) {
+                _validation.value = ManualImageValidationState.Idle
+            }
+        }
 
         /** Set by the generation queue before it asks for an image, so the check knows the genre and image type. */
         @Volatile
@@ -80,18 +90,20 @@ class DebugImageFallbackService
         suspend fun submit(bitmap: Bitmap): ManualImageResult? {
             val prompt = _pendingPrompt.value
             val waiting = pendingContinuation
-            if (waiting == null || prompt == null || _isValidating.value) return null
+            if (waiting == null || prompt == null || _validation.value is ManualImageValidationState.Scanning) return null
 
             // The caller lives in the panel's composition, which leaves when the island collapses.
             // The check and the hand-off must outlive it, or collapsing mid-check cancels the
             // validation and drops an image the player already chose.
             return withContext(NonCancellable) {
-                _isValidating.value = true
+                val genre = context?.genre
+                _validation.value = ManualImageValidationState.Scanning(bitmap, genre)
                 val checked =
                     try {
                         validationService.validate(bitmap, prompt, context)
-                    } finally {
-                        _isValidating.value = false
+                    } catch (e: Throwable) {
+                        _validation.value = ManualImageValidationState.Idle
+                        throw e
                     }
                 // In debug a check that could not run must not block testing the flow: the image is kept.
                 // A real rejection still stands, so the verdict itself stays testable.
@@ -101,6 +113,13 @@ class DebugImageFallbackService
                         ManualImageResult.Accepted
                     } else {
                         checked
+                    }
+
+                _validation.value =
+                    when (result) {
+                        ManualImageResult.Accepted -> ManualImageValidationState.Accepted(bitmap, genre)
+                        is ManualImageResult.Rejected -> ManualImageValidationState.Rejected(bitmap, genre, result.reason)
+                        is ManualImageResult.Unavailable -> ManualImageValidationState.Unavailable(bitmap, genre)
                     }
 
                 if (result is ManualImageResult.Accepted) {
