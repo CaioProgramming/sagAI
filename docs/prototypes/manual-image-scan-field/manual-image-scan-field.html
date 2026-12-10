@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual image check — wave-field scan prototype</title>
+<style>
+  :root { color-scheme: dark; --bg:#07070b; --panel:#101018; --line:#23232f; --txt:#e9e9f2; --dim:#8b8b9c; --acc:#8B2635; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:13px/1.4 system-ui, sans-serif; display:flex; min-height:100vh; }
+  #stageWrap { flex:1; padding-bottom:64px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; }
+  /* fake app behind the dialog, so the blurred scrim reads like the real thing */
+  #fakeApp { position:absolute; inset:0; background:
+      radial-gradient(circle at 20% 15%, color-mix(in srgb, var(--acc) 55%, transparent), transparent 45%),
+      repeating-linear-gradient(90deg, #15151f 0 38px, #0c0c13 38px 76px); }
+  #scrim { position:absolute; inset:0; background:rgba(0,0,0,.38); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition:opacity .5s; }
+  #dialog { position:relative; display:flex; flex-direction:column; align-items:center; gap:18px; transition:opacity .6s; }
+  #dialog.hidden { opacity:0; pointer-events:none; }
+  #scrim.hidden { opacity:0; }
+  canvas { width:min(78vw, 480px); aspect-ratio: 520/720; display:block; }
+  #label { min-height:60px; text-align:center; max-width:340px; color:#fff; font-size:14px; }
+  #label button { margin-top:10px; padding:8px 28px; border:0; border-radius:20px; background:var(--accent,#fff); color:#000; font-weight:600; cursor:pointer; }
+  #bar { position:absolute; bottom:16px; display:flex; gap:8px; z-index:3; }
+  button.ctl { background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 14px; cursor:pointer; font:inherit; }
+  button.ctl:hover { border-color:#555; }
+  aside { width:330px; background:var(--panel); border-left:1px solid var(--line); padding:14px 16px; overflow:auto; max-height:100vh; }
+  aside h2 { margin:0 0 10px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  .row { display:grid; grid-template-columns: 1fr 74px; gap:2px 8px; margin:7px 0; align-items:center; }
+  .row label { color:var(--txt); }
+  .row code { color:var(--dim); font-size:10px; grid-column:1 / 3; margin-top:-3px; }
+  .row .v { text-align:right; color:var(--dim); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; grid-column:1 / 3; accent-color: var(--acc); }
+  select { width:100%; background:#08080d; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:6px; }
+  .presets { display:flex; gap:6px; margin:6px 0 12px; }
+  .presets button { flex:1; }
+  .sw { display:flex; gap:6px; margin:8px 0 12px; }
+  .sw i { flex:1; height:22px; border-radius:5px; border:1px solid #0006; }
+  hr { border:0; border-top:1px solid var(--line); margin:12px 0; }
+  small { color:var(--dim); }
+</style>
+</head>
+<body>
+<div id="stageWrap">
+  <div id="fakeApp"></div>
+  <div id="scrim" class="hidden"></div>
+  <div id="dialog" class="hidden">
+    <canvas id="gl" width="780" height="1080"></canvas>
+    <div id="label"></div>
+  </div>
+  <div id="bar">
+    <button class="ctl" id="bScan">Scanning</button>
+    <button class="ctl" id="bOk">Success</button>
+    <button class="ctl" id="bErr">Error</button>
+    <button class="ctl" id="bHide">Hide</button>
+  </div>
+</div>
+
+<aside>
+  <h2>Config</h2>
+  <div class="row"><label>Genre</label><span></span><select id="genre" style="grid-column:1/3"></select></div>
+  <div class="sw" id="swatches"></div>
+  <div class="presets">
+    <button class="ctl" id="pLava">Lava lamp</button>
+    <button class="ctl" id="pOcean">Ocean waves</button>
+  </div>
+  <div id="sliders"></div>
+  <hr>
+  <div class="row"><label>Field blend over image</label><span></span>
+    <select id="blend" style="grid-column:1/3"><option value="0">soft-light</option><option value="1" selected>screen</option><option value="2">normal</option></select>
+    <code>uBlend (0 soft-light, 1 screen, 2 normal)</code></div>
+  <div class="row"><label>Your image</label><span></span><input id="file" type="file" accept="image/*" style="grid-column:1/3"></div>
+  <hr>
+  <button class="ctl" id="copy" style="width:100%">Copy config JSON</button>
+  <p><small>GLSL ES 1.00 only uses float / vec2 / vec3 and constant loops, so the field ports 1:1 to AGSL
+  (<code>texture2D(uImage, uv)</code> becomes <code>uImage.eval(coord)</code>, <code>gl_FragCoord</code> becomes the <code>coord</code> argument).</small></p>
+</aside>
+
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2  uRes;
+uniform float uTime;
+uniform vec3  uColA;     // genre primary
+uniform vec3  uColB;     // genre secondary
+uniform vec3  uColC;     // genre contrast
+uniform float uFreq;     // base spatial frequency of the waves
+uniform float uWaves;    // 1..5 : 3 radial + 2 directional
+uniform float uDirMix;   // weight of the directional waves (0 lava .. 1 ocean)
+uniform float uWarp;     // domain-warp amount
+uniform float uSoft;     // band softness (0 crisp .. 1 soft)
+uniform float uBands;    // iso-band count across the field
+uniform float uDark;     // depth of the dark lobes
+uniform float uFringe;   // chromatic fringe
+uniform float uGrain;
+uniform float uField;    // 0..1 field visibility (state machine)
+uniform float uCool;     // 0..1 error cooling / desaturation
+uniform float uSat;      // image saturation (0 while checking, 1 on success)
+uniform float uImgOpacity;
+uniform float uGlow;     // 0..1 genre-color glow behind the card (success)
+uniform float uBlend;
+uniform vec2  uHalf;     // rounded-rect half size, in p units (height-normalised)
+uniform float uRadius;
+uniform sampler2D uImage;
+
+float sdRoundBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+
+// Scalar field: radial waves from drifting centres + directional waves, all domain-warped.
+float field(vec2 p, float t) {
+  vec2 q = p * 2.0;
+  q += uWarp * 0.55 * vec2(sin(q.y * 1.3 + t * 0.35), cos(q.x * 1.1 - t * 0.30));
+  q += uWarp * 0.30 * vec2(sin(q.y * 2.1 - t * 0.22 + 1.7), cos(q.x * 1.9 + t * 0.27 + 0.6));
+  float f = 0.0;
+  float ws = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float wt = step(fi + 0.5, uWaves);
+    vec2 c = vec2(sin(t * (0.11 + 0.04 * fi) + fi * 2.3), 1.3 * cos(t * (0.09 + 0.05 * fi) + fi * 1.7));
+    f += wt * sin(length(q - c) * uFreq * (1.0 + 0.27 * fi) - t * (0.55 + 0.15 * fi) + fi * 1.3);
+    ws += wt;
+  }
+  for (int j = 0; j < 2; j++) {
+    float fj = float(j);
+    float wt = step(3.5 + fj, uWaves) * uDirMix;
+    float a = 0.7 + fj * 2.0 + 0.5 * sin(t * 0.05 + fj);
+    vec2 d = vec2(cos(a), sin(a));
+    vec2 n = vec2(-d.y, d.x);
+    // the sine of the cross coordinate bends the front into an S
+    f += wt * sin(dot(q, d) * uFreq * (1.1 + 0.3 * fj) + t * (0.45 + 0.12 * fj) + fj * 2.0
+                  + 0.9 * sin(dot(q, n) * 1.5 + t * 0.2));
+    ws += wt;
+  }
+  return f / sqrt(max(ws, 1.0));
+}
+
+// iso-bands of the field -> colour ramp that passes through a very dark stop.
+vec3 ramp(float f, float t) {
+  float x = 0.5 + 0.5 * clamp(f * 1.25, -1.0, 1.0);
+  float g = x * uBands + t * 0.035;                 // palette drifts with time
+  float tri = 1.0 - abs(2.0 * fract(g) - 1.0);
+  float h = mix(0.015, 0.5, uSoft);
+  float s = smoothstep(0.5 - h, 0.5 + h, tri);
+  float sw = 0.5 + 0.5 * sin(t * 0.1);               // B and C slowly trade places
+  vec3 B = mix(uColB, uColC, sw * 0.6);
+  vec3 C = mix(uColC, uColB, sw * 0.6);
+  vec3 dark = uColA * mix(0.45, 0.02, uDark);
+  vec3 c = mix(dark, uColA, smoothstep(0.0, 0.35, s));
+  c = mix(c, B, smoothstep(0.3, 0.65, s));
+  c = mix(c, C, smoothstep(0.62, 1.0, s));
+  return c;
+}
+
+void main() {
+  vec2 fc = gl_FragCoord.xy;
+  vec2 p = (fc - 0.5 * uRes) / uRes.y;
+  float t = uTime;
+
+  float d = sdRoundBox(p, uHalf, uRadius);
+  float aa = 1.5 / uRes.y;
+  float mask = 1.0 - smoothstep(-aa, aa, d);
+
+  vec2 e = vec2(0.002, 0.0);
+  vec2 n = normalize(vec2(sdRoundBox(p + e.xy, uHalf, uRadius) - sdRoundBox(p - e.xy, uHalf, uRadius),
+                          sdRoundBox(p + e.yx, uHalf, uRadius) - sdRoundBox(p - e.yx, uHalf, uRadius)) + 1e-5);
+
+  // chromatic fringe: three samples of the field, offset per channel along the edge normal
+  float off = uFringe * 0.03 * exp(-abs(d) * 14.0);
+  vec2 ps = p - n * max(d, 0.0);                    // outside the card, sample the edge itself
+  vec3 fcol = vec3(ramp(field(ps - n * off, t), t).r,
+                   ramp(field(ps, t), t).g,
+                   ramp(field(ps + n * off, t), t).b);
+
+  fcol = min(fcol * 1.35, 1.0);
+  float lum = dot(fcol, vec3(0.299, 0.587, 0.114));
+  fcol = mix(fcol, vec3(lum) * vec3(0.72, 0.88, 1.1) * 0.75, uCool);
+
+  // bright rim along the edge
+  float rim = exp(min(d, 0.0) * 70.0) * (1.0 - uCool * 0.7);
+  vec3 rimCol = mix(uColC, vec3(1.0), 0.55) * rim;
+
+  // image under the field, desaturated, reduced opacity
+  vec2 uv = p / (2.0 * uHalf) + 0.5;
+  vec3 img = texture2D(uImage, clamp(uv, 0.0, 1.0)).rgb;
+  float il = dot(img, vec3(0.299, 0.587, 0.114));
+  img = mix(vec3(il), img, uSat);
+  vec3 base = mix(vec3(0.03), img, uImgOpacity);
+
+  vec3 soft = (1.0 - 2.0 * fcol) * base * base + 2.0 * fcol * base;
+  vec3 scr = 1.0 - (1.0 - base) * (1.0 - fcol);
+  vec3 blended = uBlend < 0.5 ? soft : (uBlend < 1.5 ? scr : fcol);
+  vec3 inside = mix(base, blended, uField) + rimCol * uField * 0.9;
+  inside += (hash(fc + fract(t) * 91.0) - 0.5) * uGrain * 0.22 * mix(0.35, 1.0, uField);
+
+  // outside: faint fringe + success glow
+  float fr = exp(-max(d, 0.0) * 55.0) * uFringe * 0.55 * uField;
+  vec2 ce = 0.5 * uRes / uRes.y - abs(p);          // distance to the canvas border
+  float gl = exp(-max(d, 0.0) * 9.0) * uGlow * 0.85 * smoothstep(0.0, 0.1, min(ce.x, ce.y));
+  vec3 glowCol = mix(uColA, uColC, 0.25) * 1.25;
+  float oa = clamp(fr + gl, 0.0, 1.0);
+  vec3 outRgb = (fcol * fr + glowCol * gl) ;
+
+  vec3 rgb = inside * mask + outRgb * (1.0 - mask);
+  float a = mask + (1.0 - mask) * oa;
+  gl_FragColor = vec4(rgb, a);
+}
+</script>
+
+<script>
+const GENRES = {
+  fantasy:     { name:'Fantasia',    A:'#8B2635', B:'#D44D63', C:'#FFD166' },
+  crime:       { name:'Crime',       A:'#E91E63', B:'#FF6B9D', C:'#7FFFEE' },
+  cyberpunk:   { name:'Cyberpunk',   A:'#6E48AA', B:'#FF2EFF', C:'#00F5FF' },
+  space_opera: { name:'Space Opera', A:'#0081A7', B:'#48CAE4', C:'#C9B1FF' },
+  horror:      { name:'Terror',      A:'#748B97', B:'#3A506B', C:'#6FFFE9' },
+  shinobi:     { name:'Shinobi',     A:'#8B0000', B:'#7A336B', C:'#F39237' },
+  cowboy:      { name:'Cowboy',      A:'#8B4513', B:'#D4612F', C:'#FCE8A8' },
+  heroes:      { name:'Heróis',      A:'#2845D6', B:'#00D9FF', C:'#FDC500' },
+  punk_rock:   { name:'Punk Rock',   A:'#729656', B:'#00E676', C:'#FF7E00' },
+};
+// key, label, uniform, min, max, step. Style slider interpolates the numeric ones between the presets.
+const PARAMS = [
+  ['speed','Speed','(CPU: time scale)',0,3,0.01],
+  ['freq','Frequency','uFreq',1,8,0.01],
+  ['waves','Wave count','uWaves',1,5,1],
+  ['dirMix','Directional waves','uDirMix',0,1,0.01],
+  ['warp','Warp amount','uWarp',0,2,0.01],
+  ['bands','Iso-bands','uBands',0.5,4,0.01],
+  ['soft','Band softness','uSoft',0,1,0.01],
+  ['dark','Dark-lobe depth','uDark',0,1,0.01],
+  ['fringe','Chromatic fringe','uFringe',0,1,0.01],
+  ['grain','Grain','uGrain',0,1,0.01],
+  ['imgOpacity','Image opacity','uImgOpacity',0,1,0.01],
+];
+const LAVA  = { speed:0.55, freq:1.7, waves:2, dirMix:0.2, warp:1.45, bands:1.2, soft:0.9,  dark:0.7, fringe:0.35, grain:0.35, imgOpacity:0.45 };
+const OCEAN = { speed:1.1,  freq:5.2, waves:5, dirMix:1.0, warp:0.45, bands:2.6, soft:0.22, dark:0.85, fringe:0.55, grain:0.4,  imgOpacity:0.45 };
+const cfg = Object.assign({ style:0.35, genre:'fantasy', blend:1 }, LAVA);
+
+const $ = id => document.getElementById(id);
+const hex = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16)/255);
+
+// ---------- controls ----------
+const gsel = $('genre');
+for (const [k,g] of Object.entries(GENRES)) gsel.add(new Option(g.name, k));
+function swatches() {
+  const g = GENRES[cfg.genre];
+  $('swatches').innerHTML = ['A','B','C'].map(c => `<i style="background:${g[c]}" title="${g[c]}"></i>`).join('');
+  document.documentElement.style.setProperty('--acc', g.A);
+  document.documentElement.style.setProperty('--accent', g.C);
+}
+gsel.onchange = () => { cfg.genre = gsel.value; swatches(); };
+
+const sl = $('sliders');
+sl.innerHTML = `<div class="row"><label>Style · lava lamp ⇄ ocean</label><span class="v" id="v_style"></span>
+  <input type="range" id="r_style" min="0" max="1" step="0.01"><code>(sets the sliders below)</code></div>` +
+  PARAMS.map(([k,l,u,mn,mx,st]) => `<div class="row"><label>${l}</label><span class="v" id="v_${k}"></span>
+  <input type="range" id="r_${k}" min="${mn}" max="${mx}" step="${st}"><code>${u}</code></div>`).join('');
+function syncUI() {
+  $('r_style').value = cfg.style; $('v_style').textContent = (+cfg.style).toFixed(2);
+  for (const [k,,,,,st] of PARAMS) { $('r_'+k).value = cfg[k]; $('v_'+k).textContent = (+cfg[k]).toFixed(st>=1?0:2); }
+  gsel.value = cfg.genre; $('blend').value = cfg.blend; swatches();
+}
+$('r_style').oninput = e => {
+  const s = cfg.style = +e.target.value;
+  for (const [k,,,,,st] of PARAMS) { const v = LAVA[k] + (OCEAN[k]-LAVA[k]) * s; cfg[k] = st>=1 ? Math.round(v) : v; }
+  syncUI();
+};
+for (const [k] of PARAMS) $('r_'+k).oninput = e => { cfg[k] = +e.target.value; syncUI(); };
+$('blend').onchange = e => cfg.blend = +e.target.value;
+$('pLava').onclick  = () => { Object.assign(cfg, LAVA,  {style:0}); syncUI(); };
+$('pOcean').onclick = () => { Object.assign(cfg, OCEAN, {style:1}); syncUI(); };
+$('copy').onclick = () => navigator.clipboard.writeText(JSON.stringify(cfg, null, 2));
+
+// ---------- placeholder image ----------
+function placeholder() {
+  const c = document.createElement('canvas'); c.width = 520; c.height = 940;
+  const g = c.getContext('2d');
+  let gr = g.createLinearGradient(0,0,0,940);
+  gr.addColorStop(0,'#2b1b6b'); gr.addColorStop(.45,'#e0537d'); gr.addColorStop(.7,'#ffb55c'); gr.addColorStop(1,'#1c3a4a');
+  g.fillStyle = gr; g.fillRect(0,0,520,940);
+  g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(360,330,70,0,7); g.fill();
+  const mt = (col, y, amp, ph) => { g.fillStyle = col; g.beginPath(); g.moveTo(0,940);
+    for (let x=0;x<=520;x+=8) g.lineTo(x, y - amp*Math.abs(Math.sin(x*0.013+ph)) - amp*0.4*Math.sin(x*0.04+ph));
+    g.lineTo(520,940); g.fill(); };
+  mt('#3a2a78', 640, 100, 0.4); mt('#15805f', 730, 80, 2.1); mt('#0d4d3c', 830, 60, 4.0);
+  g.fillStyle = '#d6232b'; g.beginPath(); g.moveTo(190,850); g.lineTo(235,610); g.lineTo(285,850); g.fill();
+  g.fillStyle = '#f2c9a0'; g.beginPath(); g.arc(235,585,24,0,7); g.fill();
+  for (let i=0;i<40;i++){ g.fillStyle = ['#ffe14d','#4de1ff','#ff4dd2'][i%3]; g.beginPath(); g.arc((i*97)%520, 860+(i*41)%60, 4,0,7); g.fill(); }
+  return c;
+}
+
+// ---------- webgl ----------
+const cv = $('gl');
+const gl = cv.getContext('webgl', { premultipliedAlpha:true, alpha:true });
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }'));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, $('fs').textContent));
+gl.linkProgram(prog); gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+const tex = gl.createTexture();
+function setImage(src) {
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  for (const [p,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+}
+setImage(placeholder());
+$('file').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image();
+  im.onload = () => { // cover-fit into the same 520x720 frame
+    const c = document.createElement('canvas'); c.width = 520; c.height = 940; const g = c.getContext('2d');
+    const s = Math.max(520/im.width, 940/im.height); g.drawImage(im, (520-im.width*s)/2, (940-im.height*s)/2, im.width*s, im.height*s); setImage(c); };
+  im.src = URL.createObjectURL(f); };
+
+// ---------- state machine ----------
+const S = { field:0, cool:0, sat:0, glow:0 };
+let frozen = false, time = 0, mode = 'idle', timers = [];
+const tweens = [];
+function tween(key, to, ms, delay = 0) {
+  const from = () => S[key];
+  tweens.push({ key, to, ms, delay, t0: performance.now(), from: null, fromFn: from });
+}
+function clearAll() { tweens.length = 0; timers.forEach(clearTimeout); timers = []; }
+function show(on) { $('dialog').classList.toggle('hidden', !on); $('scrim').classList.toggle('hidden', !on); }
+function label(html) { $('label').innerHTML = html; }
+
+$('bScan').onclick = () => {
+  clearAll(); mode = 'scanning'; frozen = false; show(true);
+  Object.assign(S, { cool:0, sat:0, glow:0 }); tween('field', 1, 500);
+  label('Checking the image…');
+};
+$('bOk').onclick = () => {
+  clearAll(); frozen = false; mode = 'success'; show(true); label('');
+  if (S.field < .05) S.field = 1;
+  tween('field', 0, 1100); tween('sat', 1, 900); tween('glow', 1, 900); tween('cool', 0, 300);
+  timers.push(setTimeout(() => { show(false); mode = 'idle'; }, 900 + 1400));
+};
+$('bErr').onclick = () => {
+  clearAll(); mode = 'error'; show(true); S.sat = 0; S.glow = 0; if (S.field < .05) S.field = 1;
+  tween('cool', 1, 900); tween('field', 0.55, 900);
+  timers.push(setTimeout(() => { frozen = true; }, 900));
+  label(`This image doesn't seem to match what was asked. Try another one.<br><button id="okBtn">OK</button>`);
+  $('okBtn').onclick = () => { show(false); mode = 'idle'; };
+};
+$('bHide').onclick = () => { clearAll(); show(false); mode = 'idle'; };
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!frozen) time += dt * cfg.speed;
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i]; const el = now - tw.t0 - tw.delay; if (el < 0) continue;
+    if (tw.from === null) tw.from = tw.fromFn();
+    const k = Math.min(1, el / tw.ms), e = k*k*(3-2*k);
+    S[tw.key] = tw.from + (tw.to - tw.from) * e;
+    if (k >= 1) tweens.splice(i, 1);
+  }
+  const g = GENRES[cfg.genre];
+  const w = cv.width, h = cv.height; gl.viewport(0, 0, w, h);
+  gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const set1 = (n, v) => gl.uniform1f(U(n), v);
+  gl.uniform2f(U('uRes'), w, h); set1('uTime', time);
+  gl.uniform3fv(U('uColA'), hex(g.A)); gl.uniform3fv(U('uColB'), hex(g.B)); gl.uniform3fv(U('uColC'), hex(g.C));
+  for (const [k,,u] of PARAMS) if (u.startsWith('u')) set1(u, cfg[k]);
+  set1('uBlend', cfg.blend); set1('uField', S.field); set1('uCool', S.cool); set1('uSat', S.sat); set1('uGlow', S.glow);
+  // card = 0.52 of the width, 0.68 of the height, phone-portrait like the app's image
+  gl.uniform2f(U('uHalf'), 0.5 * 0.52 * w / h, 0.5 * 0.68); set1('uRadius', 0.055);
+  gl.uniform1i(U('uImage'), 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(frame);
+}
+syncUI(); requestAnimationFrame(frame);
+$('bScan').click();
+</script>
+</body>
+</html>
