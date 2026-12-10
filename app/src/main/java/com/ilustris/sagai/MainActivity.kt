@@ -104,6 +104,7 @@ import com.ilustris.sagai.features.onboarding.ui.apikey.ApiKeyRequiredScreen
 import com.ilustris.sagai.features.saga.chat.data.manager.SagaContentManager
 import com.ilustris.sagai.features.saga.chat.data.usecase.ChatGenerationService
 import com.ilustris.sagai.ui.components.ApiKeyTroubleSheet
+import com.ilustris.sagai.features.imagegeneration.model.IslandExpansion
 import com.ilustris.sagai.ui.components.BlurProvider
 import com.ilustris.sagai.ui.components.BlurTarget
 import com.ilustris.sagai.ui.components.ManualImageScanDialog
@@ -609,7 +610,17 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalIslandInsets provides islandInsets) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         BlurProvider {
-                            ManualImageScanDialog(debugImageFallbackService)
+                            ManualImageScanDialog(
+                                service = debugImageFallbackService,
+                                // The check outlives the panel: collapse it while it runs, and bring it
+                                // back after a rejection so another image is one tap away.
+                                onScanStarted = { imageGenerationService.setIslandExpansion(IslandExpansion.Compact) },
+                                onRetry = {
+                                    if (debugImageFallbackService.hasPendingRequest()) {
+                                        imageGenerationService.setIslandExpansion(IslandExpansion.Expanded)
+                                    }
+                                },
+                            )
                             Scaffold(
                                 modifier =
                                     Modifier
