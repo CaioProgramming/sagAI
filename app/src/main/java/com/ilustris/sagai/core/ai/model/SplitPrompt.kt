@@ -2,6 +2,7 @@ package com.ilustris.sagai.core.ai.model
 
 import com.ilustris.sagai.core.database.model.AIStats
 import com.ilustris.sagai.core.utils.asMap
+import com.ilustris.sagai.core.utils.toAINormalize
 import com.ilustris.sagai.core.utils.toJsonFormat
 
 /**
@@ -25,11 +26,29 @@ data class SplitPrompt(
     val processedTemplate: String,
     val sentVariables: Map<String, String> = emptyMap(),
     val missingVariables: List<String> = emptyList(),
+    /**
+     * `bucket → (ruleKey → text)` for buckets that [instructionBuckets] already holds flattened to
+     * one string, so a single rule can still be left out when rendering.
+     */
+    private val ruleBuckets: Map<String, Map<String, String>> = emptyMap(),
 ) {
     /**
      * Renders all instruction buckets into a single Markdown-formatted string.
+     *
+     * @param excludingRules rule keys to leave out of the output, whether the blueprint stored the
+     * rule as its own bucket or inside a flattened `Directives` / `rules` bucket.
      */
-    fun renderInstructions() = instructionBuckets.asMap()
+    fun renderInstructions(excludingRules: Set<String> = emptySet()): Map<String, String> {
+        if (excludingRules.isEmpty()) return instructionBuckets.asMap()
+        val kept = instructionBuckets.filterKeys { it !in excludingRules }.toMutableMap()
+        ruleBuckets.forEach { (bucket, rules) ->
+            if (kept.containsKey(bucket)) {
+                val remaining = rules.filterKeys { it !in excludingRules }
+                if (remaining.isEmpty()) kept.remove(bucket) else kept[bucket] = remaining.toAINormalize()
+            }
+        }
+        return kept.asMap()
+    }
 
     /**
      * Converts the split prompt data into [AIStats] for auditing and logging purposes.
@@ -114,3 +133,4 @@ fun SplitPrompt.mergeInstructions(vararg extras: Map<String, Any>): SplitPrompt 
     copy(
         instructionBuckets = mergeInstructionBuckets(renderInstructions(), *extras),
     )
+

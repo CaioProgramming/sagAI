@@ -108,6 +108,7 @@ class GemmaClient
                         blueprintInstructions = systemInstructions,
                         blueprintKey = aiStats?.blueprintKey ?: blueprintKey,
                         sentVariables = aiStats?.sentVariables.toJsonFormat(),
+                        structuredOutput = true,
                     )
                 val params =
                     prepared.toSyncParams(
@@ -157,6 +158,7 @@ class GemmaClient
                         describeOutput = describeOutput,
                         filterOutputFields = filterOutputFields,
                         userInteraction = userInteraction,
+                        structuredOutput = true,
                     )
                 val model = modelName(requirement)
                 val params =
@@ -287,6 +289,7 @@ class GemmaClient
                         blueprintInstructions = systemInstructions,
                         blueprintKey = aiStats?.blueprintKey ?: blueprintKey,
                         sentVariables = aiStats?.sentVariables.toJsonFormat(),
+                        structuredOutput = true,
                     )
                 emitAll(
                     streamingGenerationFlow<T>(
@@ -333,6 +336,7 @@ class GemmaClient
                         describeOutput = describeOutput,
                         filterOutputFields = filterOutputFields,
                         userInteraction = userInteraction,
+                        structuredOutput = true,
                     )
                 val model = forceModel?.let { modelName(it) } ?: modelName(requirement)
                 emitAll(
@@ -388,7 +392,12 @@ class GemmaClient
                         localAiExecutor
                             .generate(
                                 prompt = params.taskPrompt,
-                                systemInstruction = params.systemInstruction,
+                                systemInstruction =
+                                    params.responseSchema?.let {
+                                        // The cloud request is constrained by the API; the on-device
+                                        // model isn't, so it gets the schema in its instructions.
+                                        "${params.systemInstruction}\n\nRespond with JSON matching this schema: $it"
+                                    } ?: params.systemInstruction,
                                 maxOutputTokens = LocalAiConfig.MAX_OUTPUT_TOKENS,
                             ).getOrThrow()
                     }
