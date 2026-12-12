@@ -151,6 +151,9 @@ abstract class AIClient(
         structuredOutput: Boolean = false,
     ) = buildMap {
         val config = buildCorePrompt(requirement, requireTranslation, dataTypeName, structure)
+        // The core directive asks for the "SESSION LANGUAGE provided", and no core blueprint
+        // carries it: a call whose own blueprint never names the language was answered in English.
+        put("language", getLanguage(requireTranslation))
         if (structuredOutput) {
             // The API enforces the shape, so the rules that tell the model to follow a schema
             // "below" (and to fence the JSON, which a JSON mime type makes wrong) only contradict it.
