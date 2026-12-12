@@ -17,7 +17,7 @@ import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.newsaga.data.model.LibraryPitchesResponse
 import com.ilustris.sagai.features.newsaga.data.model.SagaDraft
 import com.ilustris.sagai.features.newsaga.data.usecase.NewSagaUseCase
-import com.ilustris.sagai.features.newsaga.data.usecase.SagaBook
+import com.ilustris.sagai.features.newsaga.data.model.SagaBook
 import com.ilustris.sagai.features.newsaga.data.usecase.SagaCreationState
 import com.ilustris.sagai.ui.navigation.NarratorVoiceKey
 import dagger.hilt.android.lifecycle.HiltViewModel

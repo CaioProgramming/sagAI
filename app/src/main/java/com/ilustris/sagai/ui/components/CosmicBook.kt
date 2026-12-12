@@ -66,7 +66,7 @@ import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.newsaga.data.model.resolveColor
 import com.ilustris.sagai.features.newsaga.data.model.resolveIconColor
 import com.ilustris.sagai.features.newsaga.data.model.resolveUrl
-import com.ilustris.sagai.features.newsaga.data.usecase.SagaBook
+import com.ilustris.sagai.features.newsaga.data.model.SagaBook
 import com.ilustris.sagai.features.newsaga.ui.LocalGenderPlaceholders
 import com.ilustris.sagai.features.newsaga.ui.LocalSharedTransitionScope
 import com.ilustris.sagai.features.newsaga.ui.presentation.NewSagaIntent

@@ -7,7 +7,7 @@ import com.ilustris.sagai.features.home.data.model.Saga
 import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.newsaga.data.model.SagaDraft
 import com.ilustris.sagai.features.newsaga.data.model.UniverseEcho
-import com.ilustris.sagai.features.newsaga.data.usecase.SagaBook
+import com.ilustris.sagai.features.newsaga.data.model.SagaBook
 
 /** Where the save is, which decides which of the two cards is being worked on. */
 enum class SaveStage { Contract, Character, Saga, Done }

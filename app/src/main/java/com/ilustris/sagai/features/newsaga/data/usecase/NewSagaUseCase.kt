@@ -7,14 +7,10 @@ import com.ilustris.sagai.features.characters.data.model.CharacterInfo
 import com.ilustris.sagai.features.home.data.model.Saga
 import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.newsaga.data.model.LibraryPitchesResponse
+import com.ilustris.sagai.features.newsaga.data.model.SagaBook
 import com.ilustris.sagai.features.newsaga.data.model.SagaDraft
 import com.ilustris.sagai.features.newsaga.data.model.UniverseSuggestions
 import kotlinx.coroutines.flow.Flow
-
-data class SagaBook(
-    val draft: SagaDraft = SagaDraft(),
-    val characters: List<CharacterInfo> = emptyList(),
-)
 
 enum class SagaProcess {
     CREATING_SAGA,

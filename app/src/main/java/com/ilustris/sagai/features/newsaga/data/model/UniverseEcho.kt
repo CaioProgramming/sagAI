@@ -1,6 +1,5 @@
 package com.ilustris.sagai.features.newsaga.data.model
 
-import com.ilustris.sagai.features.newsaga.data.usecase.SagaBook
 
 data class UniverseEcho(
     val title: String,
