@@ -33,6 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +55,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ilustris.sagai.R
+import android.graphics.Bitmap
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
+import com.ilustris.sagai.core.ai.model.ManualImageResult
+import kotlinx.coroutines.launch
 import com.ilustris.sagai.core.file.readUriAsBitmap
 import com.ilustris.sagai.ui.theme.fadeGradientBottom
 import com.ilustris.sagai.ui.theme.gradientFill
@@ -99,24 +104,25 @@ fun ManualImageFallbackContent(
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    // One road for every way an image arrives: the service checks it and the app-wide scan dialog
+    // shows the outcome, so this panel only has to hand the image over (it may collapse mid-check).
+    fun submitImage(bitmap: Bitmap?) {
+        if (bitmap == null) {
+            Toast.makeText(context, R.string.debug_image_fallback_pick_error, Toast.LENGTH_LONG).show()
+            return
+        }
+        scope.launch {
+            if (debugImageFallbackService.submit(bitmap) is ManualImageResult.Accepted) onSubmitted()
+        }
+    }
 
     val photoPickerLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.PickVisualMedia(),
         ) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            val bitmap = context.readUriAsBitmap(uri)
-            if (bitmap != null) {
-                debugImageFallbackService.submitBitmap(bitmap)
-                onSubmitted()
-            } else {
-                Toast
-                    .makeText(
-                        context,
-                        R.string.debug_image_fallback_pick_error,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-            }
+            submitImage(context.readUriAsBitmap(uri))
         }
 
     fun copyPrompt() {

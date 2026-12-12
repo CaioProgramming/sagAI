@@ -36,6 +36,18 @@ class ModelCatalog
 
         private val perMinuteTokenBudget = ConcurrentHashMap<String, Int>()
 
+        /** Models the API answered 404 for this session: retired, or not offered to this key. */
+        private val unavailableModels = ConcurrentHashMap.newKeySet<String>()
+
+        fun isUnavailable(model: String): Boolean = model.replace("models/", "") in unavailableModels
+
+        fun markUnavailable(model: String) {
+            val normalized = model.replace("models/", "")
+            if (unavailableModels.add(normalized)) {
+                Timber.tag(TAG).i("$normalized is unavailable for this key; skipping it until restart.")
+            }
+        }
+
         /**
          * @return the context window for [model], or [DEFAULT_INPUT_TOKEN_LIMIT] when the catalog
          *   could not be loaded. Never throws — a prompt check must not be what breaks generation.

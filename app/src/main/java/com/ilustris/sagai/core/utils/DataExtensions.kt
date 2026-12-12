@@ -1,6 +1,5 @@
 package com.ilustris.sagai.core.utils
 
-import com.google.firebase.ai.type.Schema
 import com.google.gson.ExclusionStrategy
 import com.google.gson.FieldAttributes
 import com.google.gson.GsonBuilder
@@ -8,126 +7,15 @@ import com.ilustris.sagai.core.ai.gsonTypeOfStringAnyMap
 import com.ilustris.sagai.core.ai.model.GeminiResponsePart
 import timber.log.Timber
 import java.lang.reflect.ParameterizedType
-import java.lang.reflect.Type
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-fun toFirebaseSchema(
-    clazz: Class<*>,
-    excludeFields: List<String> = emptyList(),
-) = Schema.obj(
-    properties = clazz.toSchemaMap(excludeFields),
-)
 
 fun Long.formatDuration(): String {
     val minutes = this / 60000
     val hours = minutes / 60
     return if (hours > 0) "${hours}h ${minutes % 60}m" else "${minutes}m"
 }
-
-fun Class<*>.toSchema(
-    nullable: Boolean,
-    excludeFields: List<String>,
-    genericType: Type? = null,
-): Schema {
-    if (this.isEnum) {
-        val enumConstants = this.enumConstants?.map { it.toString() } ?: emptyList()
-
-        return Schema.enumeration(enumConstants, nullable = nullable)
-    }
-
-    return when (this) {
-        String::class.java -> {
-            Schema.string(
-                nullable = nullable,
-            )
-        }
-
-        Int::class.java, Integer::class.java, Integer::class.java -> {
-            Schema.integer(
-                nullable = nullable,
-            )
-        }
-
-        Long::class.java, java.lang.Long::class.java -> {
-            Schema.long(
-                nullable = nullable,
-            )
-        }
-
-        Boolean::class.java, java.lang.Boolean::class.java -> {
-            Schema.boolean(
-                nullable = nullable,
-            )
-        }
-
-        Double::class.java, java.lang.Double::class.java -> {
-            Schema.double(
-                nullable = nullable,
-            )
-        }
-
-        Float::class.java, java.lang.Float::class.java -> {
-            Schema.float(
-                nullable = nullable,
-            )
-        }
-
-        Byte::class.java, java.lang.Byte::class.java, Short::class.java, java.lang.Short::class.java -> {
-            Schema.integer(
-                nullable = nullable,
-            )
-        }
-
-        Char::class.java, Character::class.java -> {
-            Schema.string(
-                nullable = nullable,
-            )
-        }
-
-        List::class.java, Array::class.java -> {
-            val itemType =
-                if (genericType is ParameterizedType) {
-                    genericType.actualTypeArguments.firstOrNull() as? Class<*>
-                } else {
-                    this.genericInterfaces
-                        .mapNotNull { it as? ParameterizedType }
-                        .firstOrNull()
-                        ?.actualTypeArguments
-                        ?.firstOrNull() as? Class<*>
-                }
-
-            Schema.array(
-                itemType?.toSchema(nullable = nullable, excludeFields = excludeFields)
-                    ?: Schema.string(nullable = nullable),
-            )
-        }
-
-        else -> {
-            Schema.obj(
-                properties = this.toSchemaMap(excludeFields),
-                nullable = nullable,
-            )
-        }
-    }
-}
-
-fun Class<*>.toSchemaMap(excludeFields: List<String> = emptyList()): Map<String, Schema> =
-    declaredFields
-        .filter {
-            !excludeFields.contains(it.name) && !it.name.startsWith("$") && !it.name.contains("companion")
-        }.associate {
-            // Safely check for nullability annotations using Java reflection
-            val isNullable =
-                it.annotations.any { ann ->
-                    ann.annotationClass.java.simpleName
-                        .contains("Nullable", ignoreCase = true)
-                } || !it.type.isPrimitive
-
-            Timber.tag("SchemaMapper").d("Mapping field ${it.name} nullable: $isNullable type: ${it.type.name}")
-            it.name to it.type.toSchema(isNullable, excludeFields, it.genericType)
-        }
 
 fun String.removePackagePrefix(): String =
     this

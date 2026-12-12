@@ -2,6 +2,7 @@ package com.ilustris.sagai.core.ai
 
 import android.graphics.Bitmap
 import android.util.Base64
+import com.google.gson.JsonObject
 import com.ilustris.sagai.core.ai.model.AudioAttachment
 import com.ilustris.sagai.core.ai.model.GeminiContent
 import com.ilustris.sagai.core.ai.model.GeminiGenerationConfig
@@ -11,6 +12,8 @@ import com.ilustris.sagai.core.ai.model.GeminiRequest
 import com.ilustris.sagai.core.ai.model.GeminiThinkingConfig
 import com.ilustris.sagai.core.ai.model.ImageReference
 import java.io.ByteArrayOutputStream
+
+private const val JSON_MIME_TYPE = "application/json"
 
 /**
  * Result of assembling a [GeminiRequest] for generate/streaming call sites.
@@ -35,6 +38,7 @@ class GeminiRequestBuilder internal constructor() {
     private var temperatureRandomness: Float = 0.5f
     private var includeSystemInFullPrompt: Boolean = true
     private var thinkingConfig: GeminiThinkingConfig? = null
+    private var responseSchema: JsonObject? = null
 
     fun task(value: String) {
         taskPrompt = value
@@ -70,6 +74,14 @@ class GeminiRequestBuilder internal constructor() {
         thinkingConfig = config
     }
 
+    /**
+     * Opt-in output schema. Null (the default) sends the plain-text request as before; a schema
+     * also forces `application/json` so the model answers in the shape it describes.
+     */
+    fun responseSchema(value: JsonObject?) {
+        responseSchema = value
+    }
+
     /** Whether [buildFullPromptText] should embed the system instruction (token diagnostics). */
     fun fullPrompt(includeSystemInstruction: Boolean = true) {
         includeSystemInFullPrompt = includeSystemInstruction
@@ -100,6 +112,8 @@ class GeminiRequestBuilder internal constructor() {
                                 requirement,
                                 temperatureRandomness,
                             ),
+                        responseMimeType = if (responseSchema != null) JSON_MIME_TYPE else null,
+                        responseSchema = responseSchema,
                         thinkingConfig = thinkingConfig,
                     ),
             )

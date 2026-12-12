@@ -175,6 +175,7 @@ object GeminiApiCodec {
             }
             config.temperature?.let { obj.addProperty("temperature", it) }
             config.responseMimeType?.let { obj.addProperty("response_mime_type", it) }
+            config.responseSchema?.let { obj.add("responseSchema", it) }
             // Was silently dropped here: the builder assembled a thinkingConfig and the encoder
             // never wrote it, so no request ever carried a thinking level or asked for a summary.
             // Every model simply thought at its own default and returned no thought parts, which

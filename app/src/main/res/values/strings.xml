@@ -213,10 +213,8 @@
     <string name="saga_detail_delete_saga_button">Delete Saga</string>
     <string name="saga_detail_ended_tag">Journey Complete</string>
     <string name="saga_detail_about_title">About %1$s</string>
-    <string name="saga_detail_about_more">See more</string>
     <string name="saga_detail_about_playtime">Playtime</string>
     <string name="saga_detail_about_created">Created</string>
-    <string name="saga_detail_about_theme">Theme</string>
     <string name="saga_detail_read_story_title">Read your story</string>
     <string name="saga_detail_read_story_subtitle">Read the story from the start until now</string>
     <string name="saga_detail_manage_story">Manage Story</string>
@@ -388,7 +386,7 @@
     <string name="messages_count_label">%s messages</string>
     <string name="debug_controls">Debug controls</string>
     <string name="debug_image_fallback_title">Test environment</string>
-    <string name="debug_image_fallback_subtitle">To generate this image, copy the prompt below, open Gemini to create and review it, then choose the image to use in the app.</string>
+    <string name="debug_image_fallback_subtitle">To generate this image, copy the prompt below, open Gemini to create it, then bring the image back here, choosing it from your gallery or sharing it to Sagas.</string>
     <string name="debug_image_fallback_prompt_card_title">Image prompt</string>
     <string name="debug_image_fallback_copy_prompt">Copy prompt</string>
     <string name="debug_image_fallback_expand_prompt">Show full prompt</string>
@@ -398,6 +396,11 @@
     <string name="debug_image_fallback_pick_image">Choose image</string>
     <string name="debug_image_fallback_prompt_copied">Prompt copied!</string>
     <string name="debug_image_fallback_pick_error">Could not load this image. Try another one.</string>
+    <string name="manual_image_dialog_ok">OK</string>
+    <string name="manual_image_validating">Checking the image…</string>
+    <string name="manual_image_rejected_default">This image doesn\'t seem to match what was asked. Try another one.</string>
+    <string name="manual_image_validation_unavailable">Couldn\'t check the image right now. Try again in a moment.</string>
+    <string name="manual_image_nothing_pending">No image is waiting. Start the generation in the app first.</string>
     <string name="debug_image_lab_title">Image lab</string>
     <string name="debug_image_lab_missing">No image</string>
     <string name="debug_image_lab_generate">Generate image</string>
@@ -504,7 +507,7 @@
     <string name="character_stat_age">Age</string>
     <string name="character_generating">Generating %1$s…</string>
     <string name="image_generation_default_label">Generating image…</string>
-    <string name="image_generation_awaiting_manual">Awaiting manual image</string>
+    <string name="image_generation_awaiting_manual">Create the image on Gemini</string>
     <string name="image_generation_queue_badge">+%1$d queued</string>
     <string name="image_generation_panel_expand">Expand image generation panel</string>
     <string name="image_generation_panel_collapse">Collapse image generation panel</string>
@@ -679,9 +682,6 @@
     <!-- Narrative Milestones (event = checkpoint, chapter = phase, act = volume) -->
     <string name="advance_evolve_timeline">Advance event</string>
     <string name="releasing_evolve_timeline">Recording this event...</string>
-    <string name="advance_choice_cards">Weigh your choices</string>
-    <string name="releasing_choice_cards">Laying out the choices...</string>
-    <string name="milestone_choice_cards_title">Your choices</string>
     <string name="advance_close_chapter">Complete phase</string>
     <string name="releasing_close_chapter">Wrapping up this phase...</string>
     <string name="advance_open_chapter">Continue journey</string>
@@ -712,14 +712,6 @@
     <string name="introduction_milestone">Introduction</string>
     <string name="milestone_loading_default">Shaping what happens next…</string>
     <string name="milestone_adjusting_lore">Adjusting a few things…</string>
-    <string name="milestone_choices_subtitle_fallback">Weigh what it costs you.</string>
-    <string name="milestone_choices_eyebrow">Before the chapter closes</string>
-    <string name="milestone_choices_progress">%1$d of %2$d</string>
-    <string name="milestone_choices_hint">Turn a card over. Change your mind by turning the other.</string>
-    <string name="milestone_choices_card_hidden">Face-down card. Tap to turn it over.</string>
-    <string name="milestone_choices_classified">CLASSIFIED</string>
-    <string name="milestone_choices_next">Next</string>
-    <string name="milestone_choices_submit">Seal the chapter</string>
     <string name="milestone_close_description">Close</string>
     <string name="milestone_close_still_generating">Still writing the next part of your story. Hang on a moment.</string>
     <string name="milestone_error_title">The story hit a snag</string>
@@ -940,8 +932,8 @@
     <string name="read_chronicles">Read Chronicles</string>
     <string name="the_chronicles">The Chronicles</string>
     <string name="saga_detail_latest_chapter_label">Latest Chapter</string>
-    <string name="saga_detail_acts_no_acts_title">Keep the story going</string>
-    <string name="saga_detail_acts_no_acts_subtitle">Complete an act to unlock your chronicles</string>
+    <string name="saga_detail_acts_no_acts_title">Keep your journey going</string>
+    <string name="saga_detail_acts_no_acts_subtitle">Keep playing to discover more: complete an act to unlock your chronicles</string>
     <string name="saga_detail_acts_no_books_title">No book yet</string>
     <string name="saga_detail_acts_no_books_subtitle">You already have enough acts — time to create your first book</string>
     <string name="saga_detail_acts_create_first_book_cta">Create first book</string>
@@ -1074,8 +1066,6 @@
     <string name="quota_cooldown_reasoning">Per-minute limit on your key. Resuming in %1$s</string>
     <string name="quota_daily_notice_title">Daily limit reached on your key</string>
     <string name="quota_daily_notice_message">New generations come back at %1$s. Your sagas stay readable in the meantime.</string>
-    <string name="feature_needs_billing_title">Image generation needs a paid Google project</string>
-    <string name="feature_needs_billing_message">Image generation is not part of the free tier, so no image model works there. Your key still writes the story just fine. Illustrations need billing switched on for your project.</string>
     <string name="api_key_learn_more">See your usage limits</string>
     <!-- BYOK: usage board -->
     <string name="api_usage_title">Usage today</string>
@@ -1209,13 +1199,6 @@
     <string name="narrator_voice_subtitle">This voice will narrate your saga from here on.</string>
 
     <!-- New saga quiz -->
-    <string name="new_saga_quiz_title">Just three more choices</string>
-    <string name="new_saga_quiz_subtitle">They help pick the right stories for your idea.</string>
-    <string name="new_saga_quiz_hint">Tap a card to see it</string>
-    <string name="new_saga_quiz_next">Next</string>
-    <string name="new_saga_quiz_see_stories">See stories</string>
-    <string name="new_saga_quiz_back">Back</string>
-    <string name="new_saga_quiz_loading">Preparing your questions…</string>
 
     <string name="new_saga_stories_title">Your stories</string>
     <string name="new_saga_stories_subtitle">Swipe to see the stories.</string>

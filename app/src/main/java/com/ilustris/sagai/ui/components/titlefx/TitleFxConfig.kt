@@ -25,6 +25,14 @@ internal class TitleFxConfig(
     val opts: FloatArray,
     /** Punk Rock: the mask and a colour layer are ransom-note tiles painted by [RansomNotePainter]. */
     val ransom: Boolean = false,
+    /** Radius of the glow blur in the field, as a multiple of the lab's default (the Crime heat map wants it tight). */
+    val glowK: Float = 1f,
+    /** Radius of the tight halo blur in the field (the Crime heat map's edge), as a multiple of the default. */
+    val haloK: Float = 1f,
+    /** Fake italic, as a fraction of the height (0 = upright). Applied to the mask only. */
+    val skew: Float = 0f,
+    /** Crime heat map settings fed to `uHM`/`uHM2`: grain, glow, edge opacity, contrast, brightness floor, edge threshold. */
+    val heat: FloatArray? = null,
 )
 
 internal fun Genre.titleFxConfig(): TitleFxConfig? =
@@ -51,8 +59,11 @@ internal fun Genre.titleFxConfig(): TitleFxConfig? =
             )
         Genre.CRIME ->
             TitleFxConfig(
-                "genre_title_crime.agsl", 3.0f, padTop = 0.5f, padBottom = 0.5f, padSide = 0.4f,
-                smearLen = 0.45f, stroke = 0.035f, opts = floatArrayOf(0f, 0f, 0f),
+                "genre_title_crime.agsl", 3.0f, padTop = 0.45f, padBottom = 0.45f, padSide = 0.4f,
+                smearLen = 0.02f, stroke = 0.06f, opts = floatArrayOf(0f, 0f, 0f),
+                // heat map (lab tab "Crime · mapa de calor"): tight glow and edge, fake italic, settings chosen in the lab
+                glowK = 0.3f, haloK = 0.5f, skew = 0.10f,
+                heat = floatArrayOf(0.15f, 0.6f, 0.9f, 1.0f, 0.40f, 0.75f),
             )
         Genre.HEROES ->
             TitleFxConfig(

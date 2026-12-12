@@ -36,7 +36,6 @@ import com.ilustris.sagai.features.act.data.model.Act
 import com.ilustris.sagai.features.act.data.usecase.ActUseCase
 import com.ilustris.sagai.features.chapter.data.model.Chapter
 import com.ilustris.sagai.features.chapter.data.usecase.ChapterUseCase
-import com.ilustris.sagai.features.chapter.data.usecase.ChoiceCardsReveal
 import com.ilustris.sagai.features.characters.data.model.Character
 import com.ilustris.sagai.features.characters.data.model.CharacterProfile
 import com.ilustris.sagai.features.characters.data.model.Details
@@ -94,7 +93,6 @@ import com.ilustris.sagai.features.wiki.data.usecase.WikiUseCase
 import com.ilustris.sagai.ui.components.island.ChatIslandService
 import com.ilustris.sagai.ui.components.island.IslandContent
 import com.ilustris.sagai.ui.components.island.LoadingIslandContent
-import com.ilustris.sagai.ui.components.island.ObjectiveIslandContent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -850,7 +848,6 @@ class SagaContentManagerImpl
         private fun SagaMilestone.isPlayerResolved() =
             this is SagaMilestone.Introduction ||
                 this is SagaMilestone.NewEvent ||
-                this is SagaMilestone.ChoiceCards ||
                 this is SagaMilestone.ChapterFinished ||
                 this is SagaMilestone.ActFinished
 
@@ -903,15 +900,6 @@ class SagaContentManagerImpl
                     }
             }
 
-        /** Same `messages / loreUpdateLimit` fraction the chat's own progress ring used to
-         * compute — now feeding the objective island's compact progress ring instead. */
-        private suspend fun currentObjectiveProgress(saga: SagaMetadata): Float {
-            if (saga.data.isEnded) return 1f
-            val timeline = saga.getCurrentTimeLine() ?: return 0f
-            val updateLimit = fetchNarrativeRules().loreUpdateLimit
-            return (timeline.messages.size.toFloat() / updateLimit.toFloat()).coerceIn(0f, 1f)
-        }
-
         /**
          * Ambient status only — loading pulse or the current objective. Milestone reveals
          * (Introduction/NewEvent/ChapterFinished/ActFinished) and the mandatory narrative-advance
@@ -939,19 +927,8 @@ class SagaContentManagerImpl
                         LoadingIslandContent(reasoning = reasoning, genre = genre)
                     }
 
-                    else -> {
-                        val objectiveText = saga.getCurrentTimeLine()?.data?.displayObjective()
-                        if (!objectiveText.isNullOrBlank()) {
-                            ObjectiveIslandContent(
-                                titleRes = R.string.current_objective,
-                                objective = objectiveText,
-                                genre = genre,
-                                progress = currentObjectiveProgress(saga),
-                            )
-                        } else {
-                            null
-                        }
-                    }
+                    // The objective now lives on the mascot's eyes in the chat header.
+                    else -> null
                 }
             chatIslandService.setTop(topContent)
             chatIslandService.setBottom(null)
@@ -1265,13 +1242,6 @@ class SagaContentManagerImpl
                     }
                 }
 
-                // Nothing to do here on purpose: the executeNarrativeAction that dealt the cards is
-                // still suspended in awaitMilestoneDismissalIfNeeded, and chains into the chapter
-                // synthesis on its own the moment dismissMilestone() above clears it.
-                is SagaMilestone.ChoiceCards -> {
-                    doNothing()
-                }
-
                 is SagaMilestone.ChapterFinished -> {
                     handleChapterPostActions(milestone.chapter, saga)
                 }
@@ -1479,23 +1449,6 @@ class SagaContentManagerImpl
                             ),
                         )
                     } ?: dismissMilestone()
-                }
-
-                is NarrativeAction.GenerateChoiceCards -> {
-                    // An empty hand (nothing usable came back) shows nothing: the chain just moves
-                    // on to the synthesis. Otherwise this milestone blocks the chain — the
-                    // executeNarrativeAction that dealt it waits in awaitMilestoneDismissalIfNeeded
-                    // until the player submits, then chains straight into GenerateChapter.
-                    val reveal = resultValue as? ChoiceCardsReveal
-                    val chapter = reveal?.chapter
-                    if (chapter != null &&
-                        !chapter.playerChoiceCards.isNullOrEmpty() &&
-                        chapter.playerChoiceAnswers == null
-                    ) {
-                        emitMilestone(
-                            SagaMilestone.ChoiceCards(chapter, reveal.screenTitle, reveal.screenSubtitle),
-                        )
-                    }
                 }
 
                 is NarrativeAction.GenerateChapterIntro -> {

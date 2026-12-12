@@ -382,6 +382,8 @@ object CharacterPrompts {
                                     .toAINormalize(),
                             )
                         }
+                        // Absent until a chapter closes; how to use it lives in the blueprint.
+                        PlayerSpectrumPrompts.latestSpectrum(saga)?.let { put("PlayerSpectrum", it) }
                         put("NewCharacterContext", description)
                         put("NewCharacterFavoriteColor", themeColor)
                     },

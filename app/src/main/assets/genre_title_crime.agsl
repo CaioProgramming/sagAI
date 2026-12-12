@@ -78,12 +78,15 @@ half4 finish(float3 c, float cov) {
     return half4(half3(c), half(a));
 }
 
-float3 ramp(float ph){
-  float s = ph * 4.;
-  float3 c = mix(uC1, uC2, smoothstep(0., 1., clamp(s, 0., 1.)));
-  c = mix(c, uC3, smoothstep(0., 1., clamp(s - 1., 0., 1.)));
-  c = mix(c, uC4, smoothstep(0., 1., clamp(s - 2., 0., 1.)));
-  return mix(c, uC1, smoothstep(0., 1., clamp(s - 3., 0., 1.)));
+uniform float4 uHM;
+uniform float4 uHM2;   // uHM: grain, glow, edge opacity, gradient contrast; uHM2: brightness floor, edge threshold
+float lum(float3 c){ return dot(c, float3(.2126, .7152, .0722)); }
+float sn(float2 p){ return noise(p) * .65 + noise(p * 2.1 + float2(3.7, 1.3)) * .35; }   // smooth noise (two octaves)
+// four large soft blocks: C1 (pale), C2, C3, C4
+float3 heat(float v){
+  float3 c = mix(uC1, uC2, smoothstep(.02, .50, v));
+  c = mix(c, uC3, smoothstep(.30, .80, v));
+  return mix(c, uC4, smoothstep(.55, 1., v));
 }
 half4 main(float2 fragCoord){
   float2 uv = float2(fragCoord.x / uRes.x, 1.0 - fragCoord.y / uRes.y);
@@ -91,44 +94,56 @@ half4 main(float2 fragCoord){
   float ent = uEntry, wd = max(uEntryDur, .01);
   float ign = smoothstep(wd, wd + 1.2, ent);
   float tx = clamp((uv.x - uTx.x) / max(uTx.y - uTx.x, .01), 0., 1.);
-  float pen = clamp(ent / wd, 0., 1.);
   float tp = ent - tx * wd;
   float written = smoothstep(0., .05, tp);
   float filled = smoothstep(.15, .7, tp);
   float dist = uHeight / .85;
   float t1 = uTime * .25;
+  // liquid warp, same recipe as the current Crime tab (letters, edge and glow all move together)
   float2 q = float2(uv.x * asp * 2.2, uv.y * 2.6);
   float2 w = float2(fbm(q + float2(t1, 0.)) - .5, fbm(q * 1.3 + float2(4.2, -t1)) - .5);
   float3 tf = trailField(uv, asp, .13);
   float2 mu = uv + w * .010 * dist * float2(1., .6) + tf.yz * .045 + w * tf.x * .22;
+  float4 S = sS( mu);
   float m0r = sM( mu).r;
   float m0 = mix(m0r * (1. - smoothstep(.5, .9, sS( uv).b)), m0r, filled) * written;
   float g = clamp((uv.y - (uTextY - uTextH * .5)) / uTextH, 0., 1.);
 
-  // iridescent gradient bent by noise
-  float tg = uv.x * .9 + uv.y * 4. + (fbm(q * 1.7 + w * 2.5 * dist + t1) - .5) * 1.1 * dist + t1 * .6 + tf.x * 2.6;
-  float3 gc = ramp(fract(tg * .5));
-  float band = exp(-pow((fract(uv.x * asp * .5 - uv.y * .3 - uTime * .1) - .5) / .06, 2.)) * .5;
-  float3 col = gc * (.95 + .2 * (1. - g));
-  col = mix(col, float3(1.), .12 + band * .35);
+  // mesh-style heat map: four colour blobs drift across the word and every pixel is the weighted average of all of them,
+  // so neighbouring colours always overlap and blend (no bands). x is a fraction of the word, y is in text heights.
+  float Wt = max((uTx.y - uTx.x) * asp / max(uTextH, .02), 1.);
+  float2 hq = float2((uv.x - uTx.x) / max(uTx.y - uTx.x, .01), g);
+  float2 hw = float2(sn(hq * float2(2.2, 1.6) + float2(uTime * .04, 0.)) - .5, sn(hq * float2(2.2, 1.6) + float2(7.3, -uTime * .04)) - .5);
+  hq += hw * float2(.30, 1.1) * dist + tf.yz * float2(.06, .35);
+  float fx = hq.x, fy = hq.y; float3 acc = float3(0.); float ws = 1e-4;
+  for (int bi = 0; bi < 4; bi++) {
+    float fi = float(bi);
+    float3 bc = bi == 0 ? uC1 : (bi == 1 ? uC2 : (bi == 2 ? uC3 : uC4));
+    float2 cc = float2(.14 + .24 * fi + .14 * sin(uTime * .11 + fi * 2.3) + tf.x * .08, .5 + .5 * sin(uTime * .08 + fi * 1.9));
+    float2 dd = float2((fx - cc.x) / .30, (fy - cc.y) / .85);
+    float wgt = exp(-dot(dd, dd)) + .015;
+    acc += bc * wgt; ws += wgt;
+  }
+  float3 col = acc / ws;
+  // brightness first: pull every block towards a common luminance (contrast 0) or away from it (above 1), then lift to a floor
+  float L0 = lum(col);
+  col = clamp(col * (max(mix(.55, L0, uHM.w), .03) / max(L0, .03)), 0., 1.);
+  float L1 = lum(col);
+  col = clamp(col * max(1., uHM2.x / max(L1, .03)), 0., 1.);                 // lift by scaling, which keeps the hue and the saturation
+  col = mix(float3(lum(col)), col, 1.18);                                       // a little more saturation
   col = mix(float3(1.), col, ign);
 
-  float4 S = sS( uv);
-  float3 bg = float3(.05, .025, .08) + gc * .06 * fbm(q * 1.2 + t1);
-  float3 outc = bg + (gc * S.g * .45 * uIntensity + gc * S.b * .6 * uIntensity) * ign;
-
-  // glitter: tiny stars that twinkle near the letters
-  float2 gp = uv * uRes / 9.;
-  float2 cellp = floor(gp);
-  float2 f = fract(gp) - .5;
-  float hh = hash(cellp);
-  float tw = pow(max(0., sin(uTime * (1. + hh * 3.) + hh * 40.)), 24.);
-  float star = tw * step(.8, hh) * (smoothstep(.5, 0., length(f)) + max(smoothstep(.05, 0., abs(f.x)) * smoothstep(.45, 0., abs(f.y)), smoothstep(.05, 0., abs(f.y)) * smoothstep(.45, 0., abs(f.x))));
-  float near = clamp(S.b * 3. + m0, 0., 1.);
-  outc = mix(outc, col, m0);
-  outc += float3(1., .95, 1.) * star * near * 1.6 * (1. + tf.x * 3.) * ign;
-  outc *= 1. - .6 * dot(uv - .5, uv - .5);
-  outc += (hash(uv * uRes + fract(uTime) * 91.7) - .5) * (.09) * smoothstep(0., .06, max(outc.r, max(outc.g, outc.b)));
-  float fxCov = (m0) * boxMask(uv);
-  return finish(boxed(outc, uv), fxCov);
+  // Layers as premultiplied colour + alpha, so the app can draw them over a transparent layer:
+  // glow (light, from the blurred letter mask: field G), then the deep edge (field B) between glow and letters, then the letters.
+  float3 P = min(uText * clamp(S.g, 0., 1.) * uHM.y * uIntensity * 1.1 * ign, float3(1.));
+  float A = max(P.r, max(P.g, P.b));
+  float edgeA = clamp(smoothstep(uHM2.y, uHM2.y + .75, S.b) * uHM.z * ign, 0., 1.);   // wide falloff: a soft deep glow, not a ring
+  P = uHalo * edgeA + P * (1. - edgeA); A = edgeA + A * (1. - edgeA);
+  P = col * m0 + P * (1. - m0); A = m0 + A * (1. - m0);
+  P *= 1. - .35 * dot(uv - .5, uv - .5);
+  // film grain over everything (letters, edge, glow): additive on darks, multiplicative on lights, only where there is something
+  float gr = hash(uv * uRes + fract(floor(uTime * 24.) / 24.) * 91.7) - .5;
+  P = min(clamp(P * (1. + gr * uHM.x * 1.8) + gr * uHM.x * .5 * A, 0., 1.), float3(A));   // premultiplied colour never exceeds alpha
+  float bm = boxMask(uv);
+  return half4(half3(clamp(P * bm, 0.0, 1.0)), half(clamp(A * bm, 0.0, 1.0)));
 }

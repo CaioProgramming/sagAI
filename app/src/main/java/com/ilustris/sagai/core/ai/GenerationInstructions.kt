@@ -1,5 +1,6 @@
 package com.ilustris.sagai.core.ai
 
+import com.google.gson.JsonObject
 import com.ilustris.sagai.core.ai.model.AudioAttachment
 import com.ilustris.sagai.core.ai.model.ImageReference
 import com.ilustris.sagai.core.ai.model.SplitPrompt
@@ -17,6 +18,12 @@ data class PreparedGenerationInstructions(
     val auditSystemInstruction: String,
     val blueprintKey: String? = null,
     val sentVariables: String? = null,
+    /**
+     * The `responseSchema` for this call's `AIGeneration` envelope, set when the caller asked for
+     * structured output and the type is expressible in it. When present the structure is no longer
+     * described in the prompt — the API enforces it.
+     */
+    val responseSchema: JsonObject? = null,
 )
 
 suspend fun AIClient.prepareFromSplitPrompt(
@@ -27,12 +34,14 @@ suspend fun AIClient.prepareFromSplitPrompt(
     describeOutput: Boolean,
     filterOutputFields: List<String>,
     userInteraction: Boolean,
+    structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions {
     val taskPrompt = promptSplit.processedTemplate
+    val responseSchema = responseSchemaFor(structuredOutput, dataType, filterOutputFields, includeError = userInteraction)
     val (dataTypeName, outputStructure) =
         buildDataStructure(
             requirement,
-            describeOutput,
+            describeOutput && responseSchema == null,
             dataType,
             filterOutputFields,
         )
@@ -42,6 +51,7 @@ suspend fun AIClient.prepareFromSplitPrompt(
             requireTranslation = requireTranslation,
             dataTypeName = dataTypeName,
             outputStructure = outputStructure,
+            structuredOutput = responseSchema != null,
             userInteraction = userInteraction,
             blueprintInstructions = promptSplit.renderInstructions(),
         )
@@ -52,6 +62,7 @@ suspend fun AIClient.prepareFromSplitPrompt(
         auditSystemInstruction = instructionsMap.toJsonFormat(),
         blueprintKey = promptSplit.blueprintKey,
         sentVariables = promptSplit.sentVariables.toJsonFormat(),
+        responseSchema = responseSchema,
     )
 }
 
@@ -66,11 +77,13 @@ suspend fun AIClient.prepareFromRawPrompt(
     blueprintInstructions: Map<String, Any> = emptyMap(),
     blueprintKey: String? = null,
     sentVariables: String? = null,
+    structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions {
+    val responseSchema = responseSchemaFor(structuredOutput, dataType, filterOutputFields, includeError = userInteraction)
     val (dataTypeName, outputStructure) =
         buildDataStructure(
             requirement,
-            describeOutput,
+            describeOutput && responseSchema == null,
             dataType,
             filterOutputFields,
         )
@@ -80,6 +93,7 @@ suspend fun AIClient.prepareFromRawPrompt(
             requireTranslation = requireTranslation,
             dataTypeName = dataTypeName,
             outputStructure = outputStructure,
+            structuredOutput = responseSchema != null,
             userInteraction = userInteraction,
             blueprintInstructions = blueprintInstructions,
         )
@@ -90,8 +104,21 @@ suspend fun AIClient.prepareFromRawPrompt(
         auditSystemInstruction = instructionsMap.toJsonFormat(),
         blueprintKey = blueprintKey,
         sentVariables = sentVariables,
+        responseSchema = responseSchema,
     )
 }
+
+private fun responseSchemaFor(
+    structuredOutput: Boolean,
+    dataType: Type,
+    filterOutputFields: List<String>,
+    includeError: Boolean,
+): JsonObject? =
+    if (structuredOutput) {
+        buildGeminiResponseSchema(dataType, filterOutputFields + SYSTEM_MANAGED_FIELDS, includeError)
+    } else {
+        null
+    }
 
 fun PreparedGenerationInstructions.toAuditContext(): GeminiGenerationAuditContext =
     GeminiGenerationAuditContext(
@@ -126,6 +153,7 @@ fun PreparedGenerationInstructions.toSyncParams(
         promptForFailureLog = taskPrompt,
         onGuardrailBlock = onGuardrailBlock,
         audio = audio,
+        responseSchema = responseSchema,
     )
 
 fun PreparedGenerationInstructions.toStreamingParams(
@@ -152,6 +180,7 @@ fun PreparedGenerationInstructions.toStreamingParams(
         audit = toAuditContext(),
         includeSystemInFullPrompt = includeSystemInFullPrompt,
         onGuardrailBlock = onGuardrailBlock,
+        responseSchema = responseSchema,
     )
 
 suspend inline fun <reified T> AIClient.prepareFromSplitPrompt(
@@ -161,6 +190,7 @@ suspend inline fun <reified T> AIClient.prepareFromSplitPrompt(
     describeOutput: Boolean,
     filterOutputFields: List<String>,
     userInteraction: Boolean,
+    structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions =
     prepareFromSplitPrompt(
         promptSplit = promptSplit,
@@ -170,6 +200,7 @@ suspend inline fun <reified T> AIClient.prepareFromSplitPrompt(
         describeOutput = describeOutput,
         filterOutputFields = filterOutputFields,
         userInteraction = userInteraction,
+        structuredOutput = structuredOutput,
     )
 
 suspend inline fun <reified T> AIClient.prepareFromRawPrompt(
@@ -182,6 +213,7 @@ suspend inline fun <reified T> AIClient.prepareFromRawPrompt(
     blueprintInstructions: Map<String, Any> = emptyMap(),
     blueprintKey: String? = null,
     sentVariables: String? = null,
+    structuredOutput: Boolean = false,
 ): PreparedGenerationInstructions =
     prepareFromRawPrompt(
         taskPrompt = taskPrompt,
@@ -194,4 +226,5 @@ suspend inline fun <reified T> AIClient.prepareFromRawPrompt(
         blueprintInstructions = blueprintInstructions,
         blueprintKey = blueprintKey,
         sentVariables = sentVariables,
+        structuredOutput = structuredOutput,
     )

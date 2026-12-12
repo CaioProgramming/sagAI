@@ -61,7 +61,12 @@ class HomeUseCaseImpl
                             promptSplit = prompt,
                             requirement = ModelRequirement.MINIMAL,
                         )
-                    result ?: useFallback(userName)
+                    if (result?.isWellFormed() == true) {
+                        result
+                    } else {
+                        Timber.w("Dynamic prompt came back malformed, using fallback: $result")
+                        useFallback(userName)
+                    }
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to generate dynamic prompt, using fallback")
                     useFallback(userName)

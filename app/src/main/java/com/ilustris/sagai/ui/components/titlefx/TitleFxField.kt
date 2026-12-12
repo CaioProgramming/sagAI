@@ -5,12 +5,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Density
@@ -40,19 +42,35 @@ internal fun buildTitleMask(
     topLeft: Offset,
     strokePx: Float,
     density: Density,
+    skew: Float = 0f,
 ): Bitmap {
     val image = ImageBitmap(width, height)
     CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(width.toFloat(), height.toFloat())) {
         drawRect(Color.Black)
-        if (strokePx > 0f) {
-            drawText(
-                textLayoutResult = layout,
-                color = Color.White,
-                topLeft = topLeft,
-                drawStyle = Stroke(width = strokePx, join = StrokeJoin.Round),
-            )
+        // fake italic anchored on the middle of the text, like the lab's canvas transform
+        val cy = topLeft.y + layout.size.height / 2f
+        withTransform({
+            if (skew > 0f) {
+                transform(
+                    Matrix().apply {
+                        // x' = x - skew * y + skew * cy. Compose's Matrix.get(row, column) reads values[row * 4 + column]
+                        // while the 4x4 is column-major, so the x-from-y term is [1, 0] and the x translation is [3, 0].
+                        this[1, 0] = -skew
+                        this[3, 0] = skew * cy
+                    },
+                )
+            }
+        }) {
+            if (strokePx > 0f) {
+                drawText(
+                    textLayoutResult = layout,
+                    color = Color.White,
+                    topLeft = topLeft,
+                    drawStyle = Stroke(width = strokePx, join = StrokeJoin.Round),
+                )
+            }
+            drawText(textLayoutResult = layout, color = Color.White, topLeft = topLeft, drawStyle = Fill)
         }
-        drawText(textLayoutResult = layout, color = Color.White, topLeft = topLeft, drawStyle = Fill)
     }
     return image.asAndroidBitmap()
 }
@@ -99,6 +117,8 @@ internal fun buildTitleField(
     mask: Bitmap,
     smearLen: Float,
     lines: Int,
+    glowK: Float = 1f,
+    haloK: Float = 1f,
 ): TitleFxField {
     val sw = (mask.width / 2).coerceIn(64, 320)
     val sh = max(32, (sw.toFloat() * mask.height / mask.width).roundToInt())
@@ -143,8 +163,8 @@ internal fun buildTitleField(
         }
     }
     val body = blur2d(sm, sw, sh, max(1, (sw * 0.01f).roundToInt()), 1)
-    val glow = blur2d(sm, sw, sh, max(2, (thS * 0.9f).roundToInt()), max(2, (thS * 0.6f).roundToInt()))
-    val halo = blur2d(m, sw, sh, max(2, (thS * 0.12f).roundToInt()), max(2, (thS * 0.12f).roundToInt()))
+    val glow = blur2d(sm, sw, sh, max(2, (thS * 0.9f * glowK).roundToInt()), max(2, (thS * 0.6f * glowK).roundToInt()))
+    val halo = blur2d(m, sw, sh, max(2, (thS * 0.12f * haloK).roundToInt()), max(2, (thS * 0.12f * haloK).roundToInt()))
 
     val out = IntArray(n)
     for (i in 0 until n) {

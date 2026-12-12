@@ -68,6 +68,10 @@ import androidx.navigation3.ui.NavDisplay
 import com.google.android.gms.ads.MobileAds
 import com.google.firebase.installations.FirebaseInstallations
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.ilustris.sagai.core.file.readUriAsBitmap
+import android.widget.Toast
 import com.ilustris.sagai.core.ai.key.ApiKeyState
 import com.ilustris.sagai.core.ai.key.UserApiKeyStore
 import com.ilustris.sagai.core.data.SideEffect
@@ -100,10 +104,11 @@ import com.ilustris.sagai.features.onboarding.ui.apikey.ApiKeyRequiredScreen
 import com.ilustris.sagai.features.saga.chat.data.manager.SagaContentManager
 import com.ilustris.sagai.features.saga.chat.data.usecase.ChatGenerationService
 import com.ilustris.sagai.ui.components.ApiKeyTroubleSheet
+import com.ilustris.sagai.features.imagegeneration.model.IslandExpansion
 import com.ilustris.sagai.ui.components.BlurProvider
 import com.ilustris.sagai.ui.components.BlurTarget
+import com.ilustris.sagai.ui.components.ManualImageScanDialog
 import com.ilustris.sagai.ui.components.UnexpectedErrorScreen
-import com.ilustris.sagai.ui.components.FeatureNeedsBillingSheet
 import com.ilustris.sagai.ui.components.SagaSnackBar
 import com.ilustris.sagai.core.database.backup.SagasArchive
 import com.ilustris.sagai.core.database.backup.SagasArchiveService
@@ -243,6 +248,7 @@ class MainActivity : ComponentActivity() {
         }
         val initialDeepLinkString = intent?.getStringExtra("deepLink")
         intent?.removeExtra("deepLink")
+        handleSharedImage(intent)
         Timber.i("onCreate: deeplinkExtra: $initialDeepLinkString")
 
         // UMP consent must resolve before any ad request; MobileAds.initialize() only after,
@@ -604,6 +610,17 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalIslandInsets provides islandInsets) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         BlurProvider {
+                            ManualImageScanDialog(
+                                service = debugImageFallbackService,
+                                // The check outlives the panel: collapse it while it runs, and bring it
+                                // back after a rejection so another image is one tap away.
+                                onScanStarted = { imageGenerationService.setIslandExpansion(IslandExpansion.Compact) },
+                                onRetry = {
+                                    if (debugImageFallbackService.hasPendingRequest()) {
+                                        imageGenerationService.setIslandExpansion(IslandExpansion.Expanded)
+                                    }
+                                },
+                            )
                             Scaffold(
                                 modifier =
                                     Modifier
@@ -901,12 +918,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        if (activeSideEffect is SideEffect.FeatureNeedsBilling) {
-                            FeatureNeedsBillingSheet(
-                                onDismiss = { activeSideEffect = null },
-                            )
-                        }
-
                         // Key trouble is state, not an event: a rejected key or a spent daily
                         // quota is still true after a backgrounded app comes back, so these read
                         // from the store rather than from SideEffectService's replay-less flow,
@@ -921,9 +932,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * An image sent to us from another app (the Gemini app's share sheet) goes to the generation
+     * waiting for one. It runs the same check as a picked image; with nothing waiting it says so,
+     * instead of dropping the image silently.
+     */
+    private fun handleSharedImage(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("image/") != true) return
+        val uri =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+        // Consumed so a recreation (rotation) doesn't submit the same image twice.
+        intent.action = null
+        if (uri == null) return
+
+        lifecycleScope.launch {
+            val bitmap = withContext(Dispatchers.IO) { readUriAsBitmap(uri) }
+            // Accepted, rejected or unavailable is shown by the scan dialog; only the cases that
+            // never reach the check need a word here.
+            val message =
+                when {
+                    bitmap == null -> getString(R.string.debug_image_fallback_pick_error)
+                    debugImageFallbackService.submit(bitmap) == null -> getString(R.string.manual_image_nothing_pending)
+                    else -> null
+                }
+            message?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Timber.d("onNewIntent called")
+        handleSharedImage(intent)
         intent?.getStringExtra("deepLink")?.let { deepLink ->
             if (deepLink.isNotBlank()) {
                 Timber.d("Deep link found in onNewIntent: $deepLink")

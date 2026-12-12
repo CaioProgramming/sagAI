@@ -2,20 +2,15 @@ package com.ilustris.sagai.features.newsaga.data.usecase
 
 import com.ilustris.sagai.core.ai.StreamingState
 import com.ilustris.sagai.core.data.RequestResult
-import com.ilustris.sagai.features.chapter.data.model.GeneratedPlayerChoices
 import com.ilustris.sagai.features.characters.data.model.Character
 import com.ilustris.sagai.features.characters.data.model.CharacterInfo
 import com.ilustris.sagai.features.home.data.model.Saga
 import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.newsaga.data.model.LibraryPitchesResponse
+import com.ilustris.sagai.features.newsaga.data.model.SagaBook
 import com.ilustris.sagai.features.newsaga.data.model.SagaDraft
 import com.ilustris.sagai.features.newsaga.data.model.UniverseSuggestions
 import kotlinx.coroutines.flow.Flow
-
-data class SagaBook(
-    val draft: SagaDraft = SagaDraft(),
-    val characters: List<CharacterInfo> = emptyList(),
-)
 
 enum class SagaProcess {
     CREATING_SAGA,
@@ -53,13 +48,9 @@ interface NewSagaUseCase {
     fun executePrompt(
         prompt: String,
         excludedGenres: List<Genre> = emptyList(),
-        userTraits: String? = null,
     ): Flow<StreamingState<LibraryPitchesResponse?>>
 
     suspend fun provideInitialEchoes(): RequestResult<UniverseSuggestions>
-
-    /** The opening quiz for [idea], tuned to the player's read from earlier sagas when there is one. */
-    suspend fun generateQuiz(idea: String): RequestResult<GeneratedPlayerChoices>
 
     fun sealSacredContract(
         sagaDraft: SagaDraft,

@@ -372,9 +372,9 @@ private fun DrawScope.rebuildAssets(
                 holder.ransomColor = c
                 m
             } else {
-                buildTitleMask(w, h, layout, holder.topLeft, holder.fontPx * cfg.stroke, this)
+                buildTitleMask(w, h, layout, holder.topLeft, holder.fontPx * cfg.stroke, this, cfg.skew)
             }
-        val field = buildTitleField(mask, cfg.smearLen, layout.lineCount)
+        val field = buildTitleField(mask, cfg.smearLen, layout.lineCount, cfg.glowK, cfg.haloK)
         holder.maskShader =
             BitmapShader(mask, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
@@ -432,6 +432,10 @@ private fun DrawScope.drawTitle(
     u.f("uHalo", palette.halo)
     u.f("uText", palette.text)
     u.f("uOpt", cfg.opts)
+    cfg.heat?.let { h ->
+        u.f("uHM", h[0], h[1], h[2], h[3])
+        u.f("uHM2", h[4], h[5], 0f, 0f)
+    }
     u.f("uEvtA", state.evtA)
     u.f("uEvtB", state.evtB)
     u.f("uSeedB", state.seedB)

@@ -133,9 +133,6 @@ class MilestoneViewModel
         // also deemed terminal (chainStepTotal is a projection, not a guarantee).
         private var adShownThisChain = false
 
-        private var choiceSelections: List<Int?> = emptyList()
-        private var submittingChoices = false
-
         fun start(sagaId: Int) {
             if (currentSagaId == sagaId) return
             currentSagaId = sagaId
@@ -145,8 +142,7 @@ class MilestoneViewModel
             chainStepTotal = 0
             chainStepIndex = 0
             adShownThisChain = false
-            choiceSelections = emptyList()
-            _uiState.value = MilestoneUiState.Loading()
+
             _showOnboarding.value = false
 
             // A second, silent barrier ahead of StuckEscapeButton: resets on every real UI
@@ -207,37 +203,9 @@ class MilestoneViewModel
                         NarrativeSnapshot(narrativeState.phase, narrativeState.lastError, milestone, reasoning)
                     }.collect { (phase, lastError, milestone, reasoning) ->
                         when {
-                            // The answers are being saved; continueMilestone() hands the chain on
-                            // to the chapter synthesis once they are.
-                            submittingChoices -> {
-                                Unit
-                            }
-
                             milestone is SagaMilestone.Introduction -> {
                                 hasEngaged = true
                                 _uiState.value = MilestoneUiState.IntroductionStep(milestone)
-                            }
-
-                            milestone is SagaMilestone.ChoiceCards -> {
-                                hasEngaged = true
-                                // narrativeUiState/contentReasoning are saga-wide flows, not
-                                // scoped to this milestone — a tick from either (a reasoning
-                                // chunk, an unrelated phase blip) re-enters this branch on every
-                                // combine emission. Re-deriving ChoiceCardsStep from scratch each
-                                // time raced selectChoice()'s own writes: whichever wrote _uiState
-                                // last won, so a well-timed tick could revert an in-progress pick
-                                // or hand the pager a fresh instance mid-selection. Once the step
-                                // is up for this chapter, selectChoice()/submitChoiceAnswers() own
-                                // it exclusively — this branch only ever establishes it once.
-                                val current = _uiState.value
-                                val alreadyShowing =
-                                    current is MilestoneUiState.ChoiceCardsStep &&
-                                        current.milestone.chapter.id == milestone.chapter.id
-                                if (!alreadyShowing) {
-                                    val cards = milestone.chapter.playerChoiceCards.orEmpty()
-                                    choiceSelections = List(cards.size) { null }
-                                    _uiState.value = MilestoneUiState.ChoiceCardsStep(milestone, cards, choiceSelections)
-                                }
                             }
 
                             milestone is SagaMilestone.NewEvent ||
@@ -344,49 +312,6 @@ class MilestoneViewModel
                 }
             } else {
                 _uiState.value = closureState
-            }
-        }
-
-        fun selectChoice(
-            cardIndex: Int,
-            optionIndex: Int,
-        ) {
-            val state = _uiState.value as? MilestoneUiState.ChoiceCardsStep ?: return
-            val card = state.cards.getOrNull(cardIndex) ?: return
-            if (optionIndex !in card.options.indices) return
-            choiceSelections = state.selections.toMutableList().also { it[cardIndex] = optionIndex }
-            _uiState.value = state.copy(selections = choiceSelections)
-        }
-
-        /** Resolves the picks to their hidden tags here, so the UI never has to hold them. */
-        fun submitChoiceAnswers() {
-            val state = _uiState.value as? MilestoneUiState.ChoiceCardsStep ?: return
-            if (state.selections.any { it == null }) return
-            // The picked option's index: it's what identifies the answer, and the cards themselves
-            // stay on the chapter for the synthesis to resolve it against.
-            val answers = state.selections.map { it!!.toString() }
-
-            submittingChoices = true
-            _uiState.value = MilestoneUiState.Loading()
-            viewModelScope.launch {
-                // Unsaved answers mean the synthesis can't read them, so the cards come back
-                // rather than the chain moving on without them.
-                chapterUseCase
-                    .recordPlayerChoiceAnswers(state.milestone.chapter.id, answers)
-                    .onSuccessAsync {
-                        choiceSelections = emptyList()
-                        // Submitting is this milestone's Continue: it releases the chain into
-                        // the chapter synthesis, which now reads these answers.
-                        sagaContentManager.continueMilestone()
-                    }.onFailure {
-                        Timber.e(it, "Failed to record player choice answers")
-                        _uiState.value = state
-                        sagaThemeManager.showSnackBar(
-                            stringResourceHelper.getString(R.string.unexpected_error),
-                            durationMs = CLOSE_SNACKBAR_DURATION_MS,
-                        )
-                    }
-                submittingChoices = false
             }
         }
 

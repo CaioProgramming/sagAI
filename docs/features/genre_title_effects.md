@@ -30,7 +30,7 @@ see [Implementation status](#implementation-status) and [Editing a shader](#edit
 | Horror | `psychosis` (jitter + ooze) | Cold haunting in the genre's cold palette: ground fog, breath rising off letters, ghost double image, short possession glitches that tear a band sideways. Optional ectoplasm drips. | The palette is cold (`#748B97`, `#4ADEFF`), so blood-red drips clashed; red stays as a swatch. |
 | Cowboy | `cowboyBurn` (full-surface "fireplace") | A freshly applied brand: letters flash white-hot and cool over ~8 s to a dark scorch; only a few thin wisps of smoke around the text. Repeats every ~11 s. | Not fire. No background, leather surface or ambient glow behind the text, only the letters, a tight bloom and the smoke. `cowboyBurn` repaints everything and hurts legibility (see `BookRecapCard` note). |
 | Shinobi | `levitate` + `sakuraWind` | No backdrop, subtle smoke wisps, and a random katana cut: the blade crosses the text and the halves open like scissors (wider in the middle). The negative (white paper, black ink, speed lines) is exactly the gap between the halves, with a red edge and a faint scar that lingers. A single cut from edge to edge of the text; the y entry point, angle and side it comes from are random. (An earlier version fired 1–3 short random cuts in a row, which read as several small animations.) | Replaced earlier ink-splat and full-frame impact-frame layers, which felt like separate animations. The slit used to be an independent lens shape, now it is tied to the gap. Inspiration: high-contrast anime impact frames. |
-| Crime | `vhs` + `dreamySparkle` | Euphoria-style iridescent gradient clipped to the letters (pink, light pink, mint, violet from the palette), glitter, 80s film grain. | `vhs` already covers an "aged tape" look, so the aged-print idea was dropped. Watch it next to Cyberpunk (both neon). |
+| Crime | `vhs` + `dreamySparkle` | **Heat map** (replaces the Euphoria-style gradient): four colour blobs (yellow, light pink, violet, blue) blended mesh-style and clipped to the letters, a deep edge and a tight blue glow, 80s film grain, no glitter. See [Crime heat-map variant](#crime-heat-map-variant-prototype). | `vhs` already covers an "aged tape" look, so the aged-print idea was dropped. Watch it next to Cyberpunk (both neon). |
 | Heroes | `WordArtText` extrusion + outline + `levitate` + `lightningStorm` | Keeps extrusion/outline. Adds a soft pulsing glow, halftone shading **only inside** the letters, metallic sweep, gold glints. | A square impact ring, outside halftone and speed lines around the title were tried and rejected. |
 | Cyberpunk | `glitch` + `crtScreen(Dream)` | **A VHS tape on a CRT**: interlaced scanlines, per-line wobble, a tracking bar rolling up the screen, RGB channel bleed, static and glitch bursts. Optional CRT screen rectangle filling the layout box. | The first prototype felt too weak. Entry: the signal locks in while a beam walks down the text. |
 | Space Opera | `crtScreen(Element)` | **A phosphor monitor**: RGB triads, scanline gaps, light tube curvature, a refresh bar rolling down, twinkling stars and a sweep of light. Optional CRT screen rectangle. | Entry: a TV power-on line that opens to the text height. |
@@ -233,3 +233,58 @@ The shaders are written and tuned in the browser lab, then converted:
 Do not hand-edit the `.agsl` files: the next conversion overwrites them. Uniforms and their units
 (`uBox`, `uFw`, `uPtr`, `uTrail`, `uCut`, entry/event times) are set in `titlefx/GenreTitleFx.kt` and must
 match the lab's `frame()` function.
+
+## Crime heat-map variant (prototype)
+
+Tab "Crime · mapa de calor" in the lab (`FS_CRIMEHEAT`), next to the current Crime tab with a split view and
+36 / 24 / 14 dp size presets (density 2.75). Nothing is ported to AGSL yet. Reference: the Spotify 2026 Wrapped title.
+
+**Look.** Four large soft blocks of the Crime palette (pale mint `#7FFFEE`, primary `#E91E63`, light pink `#FF6B9D`,
+violet `#9B5DE5`) warped by two-octave smooth noise and drifting slowly, in text-height units so the same 3-4
+blocks span the word at any size, clipped to the sharp letter mask. Around it: a deep violet edge (`#2A0F5E`, palette[0]
+darkened to `#2A0F5E`, a saturated violet) from the field's tight halo with a wide falloff so it reads as a soft glow, a violet glow (`#8F5BEA`) from the field's wide blur, film grain over all of it. No glitter. The touch
+warp is the current Crime's (mask, field and gradient all sampled at the warped coordinates).
+
+**Font.** Crime's header font (VelomiJuice) is a thin brush script with one weight, so the weight is part of the
+legibility problem: hairline joins disappear at 14 dp, and the app's fake bold (`stroke` 0.035) is not enough for a
+gradient fill separated by an edge. 0.055 reads clearly at 14 dp; 0.08 starts to fill the counters of `a` and `d`.
+
+**What hurts legibility at 14-24 dp (checked in the lab, not on a phone):**
+
+| Setting | Result |
+|---|---|
+| Edge off or very thin (width 0) | Worst. The violet and pink blocks melt into the violet glow. The edge is what makes the title readable. |
+| Grain 0.15 and above | Noise shows inside the glow; at 0.25 the title looks muddy. Keep it at or below 0.08. |
+| Glow radius 2.2x | Fine while the edge is on, the haze just gets bigger. It stops being fine without the edge. |
+| Gradient contrast 0 / brightness floor 0 | Hue-only blocks still read because of the edge; the floor mostly protects the violet block. |
+| Weight 0 to 0.035 | Thin script strokes, weakest at 14 dp. |
+
+**Recommended values** (lab defaults): grain 0.07, glow strength 0.9 with radius 0.4x (the first 1.0x was too big), edge opacity 0.9, edge width 0.5
+(halo threshold 0.4, falloff 0.75) with softness 1.6x, gradient contrast 1.0, brightness floor 0.30, extra weight (stroke) 0.055,
+fake italic 0 (the script is already slanted). Grain at card size and below could go to about 0.04.
+
+**What the port needs.** The lab shader draws the title on an opaque dark background; the app's shaders are emissive
+(premultiplied light on transparency), and a dark edge is subtraction, so the Crime heat-map `finish()` has to output
+the edge as alpha-composited dark colour (not additive), over a transparent layer, still faded by `boxMask()`.
+Texture taps: the mask (1, sampled at the warped coordinate), the field (1, same coordinate) and a second sample of
+the field at the unwarped coordinate for the handwriting entry; no extra blur passes at draw time, since glow and
+edge come from the existing CPU field (`TitleFxField.kt`). The field for this variant needs a smaller smear
+(`smearLen` about 0.02) and a glow and edge radius that scale with the text height, so `TitleFxConfig` gets new
+radius fields. Still API 33+ only, like the other titles. Cost is in the noise: two `sn` fields for the warp, one
+for the blocks, two `fbm` for the liquid warp (the current Crime also does them), so it is comparable to today's Crime.
+
+**Round 2 (feedback):** glow radius cut from 1.0x to 0.4x, block transitions widened (each colour now blends over about half the range instead of a narrow band) and the edge changed from a near-black ring to a saturated violet with a wide falloff. Re-checked at 14 and 24 dp: still readable.
+
+**Round 3:** the gradient looked weak because the blocks were not ordered like a heat map (mint, hot pink, light pink, violet) and the brightness floor washed colours towards white. Now ordered hot to cool (mint, light pink, hot pink, violet), the floor scales brightness instead of mixing white, and saturation is boosted by 18%. All four blocks show up over time. The Crime palette has only one cool bright colour (mint) and otherwise pinks and violets, so it will never be as varied as the Spotify reference (orange/yellow, green, violet).
+
+**Round 4 (Remote Config colours only):** blocks are mint `#7FFFEE`, light pink `#FF6B9D`, `#E91E63`, `#C2185B`; the shadow/edge is palette[0] `#1A0F2E` and the glow is palette[last] `#7FFFEE` (strength 0.6). Earlier rounds used a violet `#9B5DE5` (and derived glow/edge colours) that is not in the remote palette, so the notes above that say "violet" refer to those rounds. Result: reads as 80s neon, still legible, but the letters are mostly pink and the gradient varies less.
+
+**Round 5 (extended palette test):** the lab has a palette selector for this tab: Remote Config (current), "Quente → violeta" (adds `#FFE066` yellow, `#FF8A3D` orange, `#9B5DE5` violet), "Neon psicodélico" (adds `#FFE066`, `#9B5DE5`, `#3A86FF` electric blue) and "Referência Spotify" (outside the Crime identity, for comparison only). Nothing is in Remote Config yet; if one is approved, the new colours have to be added to `crime_visual_config.colorPalette` (the app reads colours by index, so appending is safe, but check what else reads the Crime palette, e.g. gradients and cards, before publishing).
+
+**Round 6 (blending):** the gradient was a chain of `mix` steps over one noise value, so colours switched in bands and, in thin strokes, per letter. It is now a mesh-style gradient: four colour blobs drift across the word and each pixel is the weighted average of all four (Gaussian weights, wide overlap), warped by smooth noise and by the touch. Colours always blend into their neighbours. Cost: four `exp` per pixel instead of a noise-driven ramp, so no extra texture taps.
+
+**Chosen by the user (round 7), now the lab defaults:** palette "Neon psicodélico" (blocks `#FFE066` `#FF6B9D` `#9B5DE5` `#3A86FF`, glow `#5B8CFF`, shadow `#1A0F2E`), grain 0.15, glow strength 0.6, glow radius 0.3x, edge opacity 0.9, edge width 0, edge softness 0.5x, gradient contrast 1.0, brightness floor 0.40, fake italic 0.10, extra weight (stroke) 0.06. These supersede the "recommended values" above. Re-checked at 36, 24 and 14 dp: still readable. It goes against two findings from round 1 (thin edge and grain of 0.15 or more hurt readability); it works here because the glow is now small (0.3x) and the gradient is bright, so the letters no longer sit on a big violet haze. Grain 0.15 is visible inside the glow at 14 dp. The new colours (`#FFE066`, `#9B5DE5`, `#3A86FF`) are not in Remote Config yet.
+
+**Implemented (round 8, not yet run on a device):** `FS_CRIMEHEAT` is what `port_agsl.py` now writes to `genre_title_crime.agsl` (the lab's older `FS_CRIME` stays for comparison and is not ported). The heat-map shader composes premultiplied layers (glow, edge, letters) so the title is drawn over a transparent layer, unlike the other shaders' purely additive output; the two lab-only lines that composite over the lab's background are removed by the script. Kotlin: `TitleFxConfig` has `glowK`, `haloK`, `skew` and `heat` (settings for `uHM`/`uHM2`), `buildTitleField` takes the two radius multipliers, `buildTitleMask` skews the mask, `paletteCrime` reads the extended remote palette.
+
+**Remote Config palette (Crime `colorPalette`, 9 entries, appended):** `#1A0F2E #3D1B5C #C2185B #E91E63 #FF6B9D #7FFFEE` + `#FFE066` (yellow, index 6) + `#9B5DE5` (violet, 7) + `#3A86FF` (blue, 8). The title reads: blocks = [6], [4], [7], [8]; edge = [0]; glow = [8] lightened. With only 6 entries it falls back to mint, light pink, hot pink and pink blocks with a mint glow; with fewer than 6 it derives the colours from the title colour. Other screens that read the Crime palette get three more colours at the end (and `.last()` becomes the blue); the user accepted that.

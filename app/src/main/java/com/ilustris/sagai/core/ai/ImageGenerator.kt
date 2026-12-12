@@ -3,7 +3,6 @@ package com.ilustris.sagai.core.ai
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
-import com.ilustris.sagai.BuildConfig
 import com.ilustris.sagai.core.ai.debug.DebugImageFallbackService
 import com.ilustris.sagai.core.ai.key.ApiUsageTracker
 import com.ilustris.sagai.core.ai.key.UserApiKeyStore
@@ -11,13 +10,10 @@ import com.ilustris.sagai.core.ai.model.GeminiContent
 import com.ilustris.sagai.core.ai.model.GeminiGenerationConfig
 import com.ilustris.sagai.core.ai.model.GeminiPart
 import com.ilustris.sagai.core.ai.model.GeminiRequest
-import com.ilustris.sagai.core.data.BillableFeature
 import com.ilustris.sagai.core.data.RequestResult
-import com.ilustris.sagai.core.data.SideEffect
 import com.ilustris.sagai.core.data.executeRequest
 import com.ilustris.sagai.core.network.GeminiApiClient
 import com.ilustris.sagai.core.network.GeminiHttpException
-import com.ilustris.sagai.core.services.SideEffectService
 import com.ilustris.sagai.core.utils.toJsonFormat
 import timber.log.Timber
 import javax.inject.Inject
@@ -47,7 +43,6 @@ class ImageGeneratorImpl
         private val debugImageFallbackService: DebugImageFallbackService,
         private val geminiApiClient: GeminiApiClient,
         private val userApiKeyStore: UserApiKeyStore,
-        private val sideEffectService: SideEffectService,
         private val mediaModelResolver: MediaModelResolver,
         private val apiUsageTracker: ApiUsageTracker,
     ) : ImageGenerator {
@@ -98,10 +93,9 @@ class ImageGeneratorImpl
                                     ).also { apiUsageTracker.record(model, it.usageMetadata) }
                             }
                         } catch (e: QuotaExhaustedException) {
-                            // Same debug escape hatch as the 403/429 branch below: a spent image
-                            // quota shouldn't dead-end testing the flow around it.
-                            if (BuildConfig.DEBUG) return@run null
-                            throw e
+                            // Same manual escape hatch as the 403/429 branch below: a spent image
+                            // quota shouldn't dead-end the player, who can still make it by hand.
+                            return@run null
                         } catch (e: GeminiHttpException) {
                             // Every image model is "Not available" on the Gemini free tier, so a
                             // key without billing fails here and nowhere else. Detected by which
@@ -110,16 +104,10 @@ class ImageGeneratorImpl
                             // "your key was rejected" or "daily limit reached" — alarming, and
                             // both untrue. The same key still writes text fine.
                             if (e.code == 403 || e.code == 429) {
-                                sideEffectService.emit(
-                                    SideEffect.FeatureNeedsBilling(
-                                        BillableFeature.IMAGE_GENERATION,
-                                    ),
-                                )
-                                // In debug this is the common case, not an exception — a dev key is
-                                // usually free tier. Falling through to the manual island keeps the
-                                // rest of the flow testable instead of dead-ending on a limit that
-                                // has nothing to do with the code under test.
-                                if (BuildConfig.DEBUG) return@run null
+                                // Not an exception but the common case — a key without billing is
+                                // usually free tier. Falling through to the manual island is the
+                                // expected route: the player makes the image in the Gemini app.
+                                return@run null
                             }
                             throw e
                         }
@@ -143,11 +131,7 @@ class ImageGeneratorImpl
                         ?.let(::decodeBitmap)
                 }
 
-            return apiBitmap ?: if (BuildConfig.DEBUG) {
-                debugImageFallbackService.awaitManualImage(trimmedPrompt)
-            } else {
-                null
-            }
+            return apiBitmap ?: debugImageFallbackService.awaitManualImage(trimmedPrompt)
         }
 
         private fun decodeBitmap(base64: String): Bitmap? =

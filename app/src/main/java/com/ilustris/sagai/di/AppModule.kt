@@ -487,7 +487,9 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideDebugImageFallbackService(): DebugImageFallbackService = DebugImageFallbackService()
+    fun provideDebugImageFallbackService(
+        validationService: com.ilustris.sagai.core.ai.services.ManualImageValidationService,
+    ): DebugImageFallbackService = DebugImageFallbackService(validationService)
 
     @Provides
     @Singleton
@@ -495,7 +497,6 @@ object AppModule {
         debugImageFallbackService: DebugImageFallbackService,
         geminiApiClient: GeminiApiClient,
         userApiKeyStore: UserApiKeyStore,
-        sideEffectService: SideEffectService,
         mediaModelResolver: com.ilustris.sagai.core.ai.MediaModelResolver,
         apiUsageTracker: com.ilustris.sagai.core.ai.key.ApiUsageTracker,
     ): ImageGenerator =
@@ -503,7 +504,6 @@ object AppModule {
             debugImageFallbackService,
             geminiApiClient,
             userApiKeyStore,
-            sideEffectService,
             mediaModelResolver,
             apiUsageTracker,
         )

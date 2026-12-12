@@ -17,7 +17,7 @@ import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.newsaga.data.model.LibraryPitchesResponse
 import com.ilustris.sagai.features.newsaga.data.model.SagaDraft
 import com.ilustris.sagai.features.newsaga.data.usecase.NewSagaUseCase
-import com.ilustris.sagai.features.newsaga.data.usecase.SagaBook
+import com.ilustris.sagai.features.newsaga.data.model.SagaBook
 import com.ilustris.sagai.features.newsaga.data.usecase.SagaCreationState
 import com.ilustris.sagai.ui.navigation.NarratorVoiceKey
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,12 +56,9 @@ class NewSagaViewModel
         val effect = MutableStateFlow<Effect?>(null)
 
         private var promptJob: Job? = null
-        private var quizJob: Job? = null
-        private var lastIdea: String = ""
         private var initialEchoesJob: Job? = null
         private var echoesRequestGeneration = 0
         private var lastUserPrompt: String = ""
-        private var lastTraits: String? = null
 
         init {
             preFetchVisualConfigs()
@@ -159,18 +156,6 @@ class NewSagaViewModel
                     selectEcho(intent)
                 }
 
-                is NewSagaIntent.QuizSelect -> {
-                    quizSelect(intent.cardIndex, intent.optionIndex)
-                }
-
-                is NewSagaIntent.QuizNext -> {
-                    quizNext()
-                }
-
-                is NewSagaIntent.QuizPrevious -> {
-                    quizPrevious()
-                }
-
                 is NewSagaIntent.FocusStory -> {
                     updateState { copy(focusedIndex = intent.index) }
                 }
@@ -198,11 +183,6 @@ class NewSagaViewModel
             if (state.isSaving) return false
 
             when {
-                state.isLoadingQuiz -> {
-                    quizJob?.cancel()
-                    updateState { copy(isLoadingQuiz = false) }
-                }
-
                 state.phase == NewSagaScreenPhase.Creation && state.lockedCharacter != null -> {
                     unlockCharacter()
                 }
@@ -215,8 +195,7 @@ class NewSagaViewModel
                     promptJob?.cancel()
                     updateState {
                         copy(
-                            phase = NewSagaScreenPhase.Quiz,
-                            quizIndex = (quiz?.cards?.lastIndex ?: 0).coerceAtLeast(0),
+                            phase = NewSagaScreenPhase.Suggestions,
                             focusedIndex = 0,
                             isGenerating = false,
                             isLoadingMore = false,
@@ -229,23 +208,7 @@ class NewSagaViewModel
                             error = null,
                         )
                     }
-                }
-
-                state.phase == NewSagaScreenPhase.Quiz -> {
-                    if (state.quizIndex > 0) {
-                        updateState { copy(quizIndex = quizIndex - 1) }
-                    } else {
-                        updateState {
-                            copy(
-                                phase = NewSagaScreenPhase.Suggestions,
-                                quiz = null,
-                                quizAnswers = emptyList(),
-                                quizIndex = 0,
-                                error = null,
-                            )
-                        }
-                        if (_uiState.value.universeEchoes.isEmpty()) requestInitialEchoes()
-                    }
+                    if (_uiState.value.universeEchoes.isEmpty()) requestInitialEchoes()
                 }
 
                 else -> {
@@ -261,9 +224,6 @@ class NewSagaViewModel
             updateState {
                 copy(
                     phase = NewSagaScreenPhase.Suggestions,
-                    quiz = null,
-                    quizAnswers = emptyList(),
-                    quizIndex = 0,
                     focusedIndex = 0,
                     isGenerating = false,
                     isLoadingMore = false,
@@ -342,7 +302,6 @@ class NewSagaViewModel
             val usedGenres = state.libraryBooks.map { it.first.draft.genre }
             collectLibraryStream(
                 prompt = lastUserPrompt,
-                userTraits = lastTraits,
                 excludedGenres = usedGenres,
                 append = true,
             )
@@ -417,89 +376,11 @@ class NewSagaViewModel
             }
         }
 
-        /** The player's idea: asks the quiz first, the stories only come after it is answered. */
+        /** The player's idea: the stories are asked for straight away. */
         private fun submitUserPrompt(prompt: String) {
             if (prompt.isBlank()) return
-            lastIdea = prompt
+            lastUserPrompt = prompt
             cancelInitialEchoes()
-            quizJob?.cancel()
-            updateState {
-                copy(
-                    error = null,
-                    isLoadingQuiz = true,
-                    quiz = null,
-                    quizAnswers = emptyList(),
-                    quizIndex = 0,
-                    libraryBooks = emptyList(),
-                    lockedSaga = null,
-                    lockedCharacter = null,
-                    isReadyToSave = false,
-                    currentVisualConfig = null,
-                )
-            }
-            quizJob =
-                viewModelScope.launch {
-                    newSagaUseCase
-                        .generateQuiz(prompt)
-                        .onSuccessAsync { quiz ->
-                            updateState {
-                                copy(
-                                    isLoadingQuiz = false,
-                                    phase = NewSagaScreenPhase.Quiz,
-                                    quiz = quiz,
-                                    quizAnswers = List(quiz.cards.size) { null },
-                                    quizIndex = 0,
-                                )
-                            }
-                        }.onFailureAsync {
-                            updateState { copy(isLoadingQuiz = false, error = genericErrorMessage()) }
-                        }
-                }
-        }
-
-        private fun quizSelect(
-            cardIndex: Int,
-            optionIndex: Int,
-        ) {
-            updateState {
-                if (cardIndex !in quizAnswers.indices) {
-                    this
-                } else {
-                    copy(quizAnswers = quizAnswers.toMutableList().also { it[cardIndex] = optionIndex })
-                }
-            }
-        }
-
-        private fun quizPrevious() {
-            updateState { copy(quizIndex = (quizIndex - 1).coerceAtLeast(0)) }
-        }
-
-        private fun quizNext() {
-            val state = _uiState.value
-            val cards = state.quiz?.cards ?: return
-            if (state.currentQuizAnswer == null) return
-            if (state.quizIndex < cards.lastIndex) {
-                updateState { copy(quizIndex = quizIndex + 1) }
-            } else {
-                submitQuiz()
-            }
-        }
-
-        /**
-         * The stories are asked for with the idea alone as the prompt; what the picks indicated (the hidden
-         * readings) travels apart as userTraits, kept for "load more", so it shapes how the stories are
-         * built without ever being read as a theme.
-         */
-        private fun submitQuiz() {
-            val state = _uiState.value
-            val cards = state.quiz?.cards ?: return
-            val tastes =
-                cards.mapIndexedNotNull { index, card ->
-                    state.quizAnswers.getOrNull(index)?.let { card.options.getOrNull(it)?.insight }
-                }
-            // The idea stays the prompt, untouched; the taste travels apart so it can only tune.
-            lastUserPrompt = lastIdea
-            lastTraits = tastes.joinToString("\n") { "- $it" }.ifBlank { null }
             updateState {
                 copy(
                     phase = NewSagaScreenPhase.Creation,
@@ -513,19 +394,18 @@ class NewSagaViewModel
                     currentVisualConfig = null,
                 )
             }
-            collectLibraryStream(prompt = lastIdea, userTraits = lastTraits, append = false)
+            collectLibraryStream(prompt = prompt, append = false)
         }
 
         private fun collectLibraryStream(
             prompt: String,
-            userTraits: String? = null,
             excludedGenres: List<Genre> = emptyList(),
             append: Boolean = false,
         ) {
             promptJob?.cancel()
             promptJob =
                 newSagaUseCase
-                    .executePrompt(prompt, excludedGenres, userTraits)
+                    .executePrompt(prompt, excludedGenres)
                     .onStart {
                         updateState {
                             copy(
@@ -699,7 +579,6 @@ class NewSagaViewModel
                 )
             }
             lastUserPrompt = ""
-            lastTraits = null
             requestInitialEchoes()
         }
 
