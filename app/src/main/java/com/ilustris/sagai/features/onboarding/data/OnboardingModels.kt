@@ -1,9 +1,5 @@
 package com.ilustris.sagai.features.onboarding.data
 
-data class OnboardingAsset(
-    val image: String,
-)
-
 enum class OnboardingType(
     val preferenceKey: String,
     val configKey: String,

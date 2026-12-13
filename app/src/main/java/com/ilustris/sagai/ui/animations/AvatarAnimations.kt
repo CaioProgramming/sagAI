@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.ilustris.sagai.R
 import com.ilustris.sagai.features.newsaga.data.model.Genre
-import com.ilustris.sagai.features.onboarding.data.OnboardingAsset
+import com.ilustris.sagai.features.onboarding.data.model.OnboardingAsset
 import com.ilustris.sagai.ui.theme.gradientFill
 import com.ilustris.sagai.ui.theme.levitate
 import com.ilustris.sagai.ui.theme.themeBrushColors
@@ -118,19 +118,21 @@ fun SpreadedAvatarsBackground(
     }
 }
 
+/** A random icon other than [current], or null when there is none to show. */
+internal fun nextAvatar(
+    icons: List<String>,
+    current: String?,
+): String? = icons.filter { it != current }.randomOrNull()
+
 @Composable
 fun MorphingAvatarBackground(icons: List<String>) {
-    val displayCharacters =
-        remember(icons) {
-            icons.distinctBy { it }
-        }
-    var fixedCharacter by remember {
-        mutableStateOf(icons.random())
+    var fixedCharacter by remember(icons) {
+        mutableStateOf(nextAvatar(icons, current = null))
     }
 
     LaunchedEffect(fixedCharacter) {
         delay(2.seconds)
-        fixedCharacter = displayCharacters.filter { it != fixedCharacter }.random()
+        nextAvatar(icons, fixedCharacter)?.let { fixedCharacter = it }
     }
 
     Box(
@@ -150,26 +152,29 @@ fun MorphingAvatarBackground(icons: List<String>) {
                         ),
                     ),
         )
-        AnimatedContent(fixedCharacter, transitionSpec = {
-            scaleIn() + fadeIn() togetherWith scaleOut()
-        }, modifier = Modifier.clip(CircleShape)) {
-            val brushColors = themeBrushColors()
-            AsyncImage(
-                it,
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .dropShadow(CircleShape) {
-                            this.brush = Brush.verticalGradient(brushColors)
-                            this.radius = 15f
-                            this.spread = 10f
-                        }.background(MaterialTheme.colorScheme.background, CircleShape)
-                        .clip(CircleShape)
-                        .glitch()
-                        .levitate()
-                        .size(200.dp),
-                contentScale = ContentScale.Crop,
-            )
+        // The list is remote-only: with nothing configured there is no avatar to show, only the sky.
+        fixedCharacter?.let { character ->
+            AnimatedContent(character, transitionSpec = {
+                scaleIn() + fadeIn() togetherWith scaleOut()
+            }, modifier = Modifier.clip(CircleShape)) {
+                val brushColors = themeBrushColors()
+                AsyncImage(
+                    it,
+                    contentDescription = null,
+                    modifier =
+                        Modifier
+                            .dropShadow(CircleShape) {
+                                this.brush = Brush.verticalGradient(brushColors)
+                                this.radius = 15f
+                                this.spread = 10f
+                            }.background(MaterialTheme.colorScheme.background, CircleShape)
+                            .clip(CircleShape)
+                            .glitch()
+                            .levitate()
+                            .size(200.dp),
+                    contentScale = ContentScale.Crop,
+                )
+            }
         }
     }
 }

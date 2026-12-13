@@ -16,6 +16,7 @@ import com.ilustris.sagai.core.services.RemoteConfigService
 import com.ilustris.sagai.core.utils.StringResourceHelper
 import com.ilustris.sagai.features.home.data.model.Saga
 import com.ilustris.sagai.features.newsaga.data.model.Genre
+import com.ilustris.sagai.features.onboarding.data.model.OnboardingAsset
 import com.ilustris.sagai.features.onboarding.data.model.OnboardingContent
 import com.ilustris.sagai.features.onboarding.domain.SetupStep
 import com.ilustris.sagai.features.onboarding.ui.SetupNameContent
