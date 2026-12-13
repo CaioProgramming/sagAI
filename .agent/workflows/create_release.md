@@ -111,28 +111,19 @@ the app bundle.
     - **Open PR**: Run `gh pr view --web` to open the PR in the browser.
     - **Notify**: Confirm the PR has been created and provide the link.
 
-11. **Proguard / R8 Keep Rules Check**:
-    - This only bites in the *release* build — R8 obfuscation/shrinking doesn't run on debug, so
-      a missing keep rule stays invisible through every debug test and only breaks in production
-      (silently mangled/omitted fields, reflection failures on Gson parsing, etc.). Check this
-      *before* burning a build in Step 12, not after.
-    - Diff for new or changed data/model classes since the last release:
-      `git diff origin/main...develop --name-only -- '*.kt' | grep -E '/(model|data)/'`
-      — pay special attention to anything parsed from AI/LLM JSON output
-      (`core/ai/model/**`) or any new Gson-annotated class, since those rely on reflection to
-      populate fields and are exactly what R8 silently strips without a keep rule.
-    - Check `app/proguard-rules.pro` — new classes are already covered for free if they land
-      under one of the existing wildcarded packages:
-      - `com.ilustris.sagai.core.ai.model.**`
-      - `com.ilustris.sagai.features.**.data.model.**`
-      - `com.ilustris.sagai.features.**.domain.model.**`
-      - (any class with `@SerializedName` fields is covered by the blanket
-        `-keepclassmembers` rule regardless of package)
-    - If a new reflection-parsed class lives *outside* those package globs, either move it
-      under a covered package or add an explicit `-keep class <fqcn> { *; }` rule.
-    - If in doubt, a quick sanity check: `./gradlew assembleRelease` and exercise the
-      AI-response-parsing path (or inspect `app/build/outputs/mapping/release/mapping.txt` for
-      the class) before distributing.
+11. **R8 check for classes parsed from JSON** (release blocker):
+    - R8 only runs on the shrunk build, so a class it renamed or stripped passes every debug test
+      and breaks in production (1.20.0 crashed every new player in onboarding this way).
+    - Kept automatically: `**.data.model.**`, `**.domain.model.**`, `core.ai.model.**`,
+      `core.ai.prompts.**` and `@SerializedName` fields. Any class converted from or to JSON (AI
+      output, Remote Config, files, intents) belongs in one of those packages.
+    - Right after `bundleRelease` (step 12), and before uploading or distributing anything, run
+      `python3 scripts/check-r8-models.py`. It reads the R8 mapping and exits 1 on a class it does
+      not know. Fix it (move it, or add a keep rule) and rebuild; only add it to `KNOWN` in the
+      script with a verified reason.
+    - Tell the user which `KNOWN` entries are still marked `open`.
+    - The script only sees data classes. When the release touches onboarding, AI parsing or Remote
+      Config models, also walk that flow on a shrunk build with cleared app data.
 
 12. **Build Debug & Release**:
     - **Debug Build**: Run `./gradlew assembleDebug` for Firebase distribution.
