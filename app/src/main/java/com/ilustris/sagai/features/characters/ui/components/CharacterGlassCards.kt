@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ilustris.sagai.R
 import com.ilustris.sagai.features.characters.data.model.Character
+import com.ilustris.sagai.features.characters.data.model.Gender
+import com.ilustris.sagai.features.characters.data.model.labelRes
 import com.ilustris.sagai.features.characters.data.model.CharacterArc
 import com.ilustris.sagai.features.characters.events.data.model.CharacterEventDetails
 import com.ilustris.sagai.features.characters.relations.data.model.RelationshipContent
@@ -275,7 +277,7 @@ fun ProfileCard(
     val raceEthnicity = listOf(traits.race, traits.ethnicity).filter { it.isNotBlank() }.joinToString(" · ")
     val rows =
         listOfNotNull(
-            traits.gender.takeIf { it.isNotBlank() }?.let { stringResource(R.string.character_form_title_gender).lowercase() to it },
+            traits.gender.takeIf { it.isNotBlank() }?.let { stringResource(R.string.character_form_title_gender).lowercase() to genderLabel(it) },
             traits.age.takeIf { it > 0 }?.let { stringResource(R.string.character_stat_age).lowercase() to it.toString() },
             raceEthnicity.takeIf { it.isNotBlank() }?.let { stringResource(R.string.character_card_race_ethnicity) to it },
         )
@@ -497,3 +499,7 @@ private fun SkillChipsFlow(
         }
     }
 }
+
+/** The stored gender is usually a [Gender] name; anything else the model wrote is shown as is. */
+@Composable
+private fun genderLabel(raw: String): String = Gender.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }?.let { stringResource(it.labelRes()) } ?: raw
