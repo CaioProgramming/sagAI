@@ -124,18 +124,20 @@ fun SOSScreen(
                 modifier = Modifier.padding(16.dp),
             )
 
-            Text(
-                errorMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier =
-                    Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth()
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainer,
-                            MaterialTheme.shapes.large,
-                        ),
-            )
+            if (BuildConfig.DEBUG) {
+                Text(
+                    errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier =
+                        Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth()
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainer,
+                                MaterialTheme.shapes.large,
+                            ),
+                )
+            }
 
             TextButton(
                 onClick = {
