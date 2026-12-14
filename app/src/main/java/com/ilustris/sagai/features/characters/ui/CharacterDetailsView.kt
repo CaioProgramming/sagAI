@@ -287,9 +287,8 @@ private fun CharacterDetailsLoaded(
             val heroHeightDp = remember(screenHeightDp) { (screenHeightDp * 0.55f).dp }
             val heroHeightPx = with(LocalDensity.current) { heroHeightDp.toPx() }
 
-            // The background photo blurs progressively as the name/actions scroll up past it,
-            // echoing the iOS Contacts card. Independent of effectForGenre's own static fade —
-            // that one still handles the soft edge of the photo itself.
+            // The background photo blurs as the name/actions scroll up past it,
+            // echoing the iOS Contacts card.
             val scrollFraction by remember(heroHeightPx) {
                 derivedStateOf {
                     val offsetPx =
@@ -333,8 +332,6 @@ private fun CharacterDetailsLoaded(
                                 .fillMaxSize()
                                 .effectForGenre(
                                     genre = genre,
-                                    progressiveBlurRadius = 160f,
-                                    progressiveBlurRange = 0.6f to 0.98f,
                                     enableSelectiveHighlight = true,
                                 )
                                 // Space Opera's portraits arrive as if read off a console
