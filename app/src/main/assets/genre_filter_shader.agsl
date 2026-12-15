@@ -62,10 +62,6 @@ uniform float u_highlightSaturationBoost;
 uniform float u_highlightLightnessBoost;
 uniform float u_desaturationFactorNonTarget;
 
-// Progressive Blur
-uniform float u_progressiveBlurRadius;
-uniform float2 u_progressiveBlurRange;
-
 const int KERNEL_RADIUS = 3;
 
 float random(vec2 st) {
@@ -248,17 +244,16 @@ float sampleAlpha(float2 fragCoord) {
 }
 
 // Rim glow + outer energy wisps hugging the content silhouette (OW ultimate-style)
-vec4 applyRimEnergy(vec3 color, float2 fragCoord, float centerAlpha, float blurRadius) {
+vec4 applyRimEnergy(vec3 color, float2 fragCoord, float centerAlpha) {
     if (u_rimEnergyIntensity <= 0.001) {
         return vec4(color, centerAlpha);
     }
 
-    float width = max(u_rimEnergyWidth, 1.0) + blurRadius * 0.4;
+    float width = max(u_rimEnergyWidth, 1.0);
 
-    float gStep = 1.0 + blurRadius * 0.1;
-    float gx = sampleAlpha(fragCoord + float2(gStep, 0.0)) - sampleAlpha(fragCoord + float2(-gStep, 0.0));
-    float gy = sampleAlpha(fragCoord + float2(0.0, gStep)) - sampleAlpha(fragCoord + float2(0.0, -gStep));
-    float edge = clamp(length(float2(gx, gy)) * (4.0 / gStep), 0.0, 1.0);
+    float gx = sampleAlpha(fragCoord + float2(1.0, 0.0)) - sampleAlpha(fragCoord + float2(-1.0, 0.0));
+    float gy = sampleAlpha(fragCoord + float2(0.0, 1.0)) - sampleAlpha(fragCoord + float2(0.0, -1.0));
+    float edge = clamp(length(float2(gx, gy)) * 4.0, 0.0, 1.0);
 
     float pulse = 0.7 + 0.3 * sin(iTime * max(u_wispSpeed, 0.1) * 2.5);
     edge *= pulse;
@@ -309,12 +304,9 @@ half4 main(float2 fragCoord) {
     }
 
     half4 originalSample = composable_shader.eval(effectiveFragCoord);
-    float progressiveWeight = pow(smoothstep(u_progressiveBlurRange.x, u_progressiveBlurRange.y, uv.y), 2.2);
-    float effectiveBlur = max(u_softFocusRadius, u_progressiveBlurRadius * progressiveWeight);
-
     half4 blurredSample;
-    if (effectiveBlur > 0.1) {
-        blurredSample = smokyBlur(effectiveFragCoord, effectiveBlur);
+    if (u_softFocusRadius > 0.1) {
+        blurredSample = smokyBlur(effectiveFragCoord, u_softFocusRadius);
     } else {
         blurredSample = originalSample;
     }
@@ -322,15 +314,8 @@ half4 main(float2 fragCoord) {
     vec3 color = blurredSample.rgb;
     float alpha = blurredSample.a;
 
-    // Force clip to content bounds when using progressive blur to prevent bleeding
-    // outside the image area (e.g. into text sections).
-    if (u_progressiveBlurRadius > 0.1) {
-        alpha *= originalSample.a;
-    }
-
     if (abs(u_saturation - 1.0) > 0.01) {
-        float satBoost = 1.0 + progressiveWeight * 0.25;
-        color = mix(vec3(getLuminance(color)), color, u_saturation * satBoost);
+        color = mix(vec3(getLuminance(color)), color, u_saturation);
     }
 
     if (abs(u_contrast - 1.0) > 0.01) {
@@ -389,7 +374,7 @@ half4 main(float2 fragCoord) {
     color = applySharpen(color, effectiveFragCoord, alpha);
     color = applyChromatic(color, effectiveFragCoord, alpha);
 
-    vec4 rimResult = applyRimEnergy(color, effectiveFragCoord, alpha, effectiveBlur);
+    vec4 rimResult = applyRimEnergy(color, effectiveFragCoord, alpha);
     color = clamp(rimResult.rgb, 0.0, 1.0);
     float outAlpha = clamp(rimResult.a, 0.0, 1.0);
 

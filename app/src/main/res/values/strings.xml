@@ -88,6 +88,9 @@
     <string name="character_form_title_clothing_attire">Clothing &amp; Attire</string>
     <string name="character_form_placeholder_clothing_attire">Typical outfit, armor, accessories, style of dress…</string>
     <string name="character_form_title_gender">Gender</string>
+    <string name="character_gender_male">Male</string>
+    <string name="character_gender_female">Female</string>
+    <string name="character_gender_other">Other</string>
     <string name="personality_title">Personality</string> <!-- Corrected -->
     <string-array name="character_form_gender_options">
         <item>Masculine</item>

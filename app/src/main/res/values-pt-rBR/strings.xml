@@ -83,6 +83,9 @@
 
     <!-- CharacterForm: Gender Section -->
     <string name="character_form_title_gender">Gênero</string>
+    <string name="character_gender_male">Masculino</string>
+    <string name="character_gender_female">Feminino</string>
+    <string name="character_gender_other">Outro</string>
     <string name="personality_title">Personalidade</string>
     <string-array name="character_form_gender_options">
         <item>Masculino</item>

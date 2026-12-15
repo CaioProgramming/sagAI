@@ -154,7 +154,7 @@ Until now a character's situation (alive, dead, gone) could only be read from th
 
 ## Character sheet as glass cards (reference: iOS Contacts)
 
-Audited against `CharacterDetailsView` so nothing it shows today is dropped. The screen keeps its hero art (`DepthLayout` with the genre effects and the progressive blur on scroll, which the app already does "echoing the iOS Contacts card") and the cards sit over it. The header keeps the name (`heroBottomCluster`), occupation and nicknames and gains the legacy emblem and the level pill. It has **no action buttons**: today they are `CircularCharacterAction` (32dp circles filled with the primary color), which read as small and disconnected.
+Audited against `CharacterDetailsView` so nothing it shows today is dropped. The screen keeps its hero art (`DepthLayout` with the genre effects and the blur on scroll, which the app already does "echoing the iOS Contacts card") and the cards sit over it. The header keeps the name (`heroBottomCluster`), occupation and nicknames and gains the legacy emblem and the level pill. It has **no action buttons**: today they are `CircularCharacterAction` (32dp circles filled with the primary color), which read as small and disconnected.
 
 Cards are the `NewSagaGlass` surface with large corners and about 8dp more inner padding than a first pass. **Rule for every list:** at most three items and, if there are more, one final `Ver mais` (no counts, no descriptions of what is inside) that opens a bottom sheet with the full list.
 
