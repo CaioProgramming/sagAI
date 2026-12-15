@@ -45,4 +45,7 @@ interface ActUseCase {
         saga: SagaContent,
         actContent: ActContent,
     ): Flow<StreamingState<GeneratedContentWithLore<Act>>>
+
+    /** Gives every act that has content but a blank title a generated one; returns how many were fixed. */
+    suspend fun repairBlankActTitles(sagaId: Int): RequestResult<Int>
 }

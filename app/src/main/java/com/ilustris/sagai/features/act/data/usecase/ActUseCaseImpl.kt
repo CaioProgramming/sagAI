@@ -32,12 +32,14 @@ import com.ilustris.sagai.features.home.data.model.SagaMetadata
 import com.ilustris.sagai.features.home.data.model.currentActInfo
 import com.ilustris.sagai.features.home.data.model.findCharacter
 import com.ilustris.sagai.features.home.data.model.getDirectiveKey
+import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.saga.chat.repository.SagaRepository
 import com.ilustris.sagai.features.wiki.data.model.Wiki
 import com.ilustris.sagai.features.wiki.data.usecase.WikiUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import timber.log.Timber
 import javax.inject.Inject
 
 class ActUseCaseImpl
@@ -67,6 +69,11 @@ class ActUseCaseImpl
                 }
             }
 
+        private companion object {
+            const val TITLE_REPAIR_TAG = "ActTitleRepair"
+            val ACT_OUTPUT_EXCLUSIONS = listOf("id", "sagaId", "currentChapterId", "introduction")
+        }
+
         override suspend fun deleteAct(act: Act) {
             actRepository.deleteAct(act)
         }
@@ -82,21 +89,8 @@ class ActUseCaseImpl
             executeRequest {
                 val titlePrompt = generateActPrompt(saga)
                 val newAct =
-                    gemmaClient.generate<Act>(
-                        promptSplit =
-                            titlePrompt.mergeInstructions(
-                                genreConfigService.conversationInstructions(
-                                    saga.data.genre,
-                                ),
-                            ),
-                        filterOutputFields =
-                            listOf(
-                                "id",
-                                "sagaId",
-                                "currentChapterId",
-                                "introduction",
-                            ),
-                    )!!
+                    generateTitledAct(titlePrompt, saga.data.genre)
+                        ?: error(BLANK_ACT_TITLE_MESSAGE)
 
                 updateAct(
                     actContent.data.copy(
@@ -138,7 +132,18 @@ class ActUseCaseImpl
                     ).collect { state ->
                         when (state) {
                             is StreamingState.Success -> {
-                                val newAct = state.data!!.data
+                                var generated = state.data!!
+                                if (generated.data.title.isBlank()) {
+                                    // The stream cannot be replayed; retry once with the sync call.
+                                    generated =
+                                        generateTitledAct(titlePrompt, saga.data.genre)?.let {
+                                            GeneratedContent(it, generated.finalMessage)
+                                        } ?: run {
+                                            emit(StreamingState.Error(BLANK_ACT_TITLE_MESSAGE))
+                                            return@collect
+                                        }
+                                }
+                                val newAct = generated.data
                                 val updatedAct =
                                     updateAct(
                                         actContent.data.copy(
@@ -180,6 +185,48 @@ class ActUseCaseImpl
                 emit(StreamingState.Error(e.message ?: "Unknown error"))
             }
         }
+
+        private suspend fun generateTitledAct(
+            prompt: SplitPrompt,
+            genre: Genre,
+        ): Act? =
+            generateWithTitle({ it.title }) {
+                gemmaClient.generate<Act>(
+                    promptSplit =
+                        prompt.mergeInstructions(
+                            genreConfigService.conversationInstructions(genre),
+                        ),
+                    filterOutputFields = ACT_OUTPUT_EXCLUSIONS,
+                )
+            }
+
+        override suspend fun repairBlankActTitles(sagaId: Int): RequestResult<Int> =
+            executeRequest {
+                val fullSaga = sagaRepository.getSagaById(sagaId).first() as SagaContent
+                var repaired = 0
+                val broken = fullSaga.acts.filter { it.data.needsTitleRepair() }
+                Timber.tag(TITLE_REPAIR_TAG).d("saga $sagaId: ${fullSaga.acts.size} acts, blank-title acts=${broken.map { it.data.id }}")
+                broken.forEach { act ->
+                    // Instructions come from the act conclusion blueprint; only the title is kept.
+                    val prompt =
+                        ActPrompts.generateActConclusion(promptService, fullSaga, act, emptyString())
+                    val title =
+                        generateTitledAct(prompt, fullSaga.data.genre)?.title?.trim()
+                    if (title.isNullOrBlank()) {
+                        Timber.tag(TITLE_REPAIR_TAG).w("act ${act.data.id}: model returned no usable title")
+                        return@forEach
+                    }
+                    // Re-read so a title written meanwhile is never overwritten.
+                    val latest =
+                        actRepository.getActsBySagaId(sagaId).first().find { it.id == act.data.id }
+                    if (latest != null && latest.needsTitleRepair()) {
+                        updateAct(latest.copy(title = title))
+                        Timber.tag(TITLE_REPAIR_TAG).i("act ${latest.id}: title repaired to \"$title\"")
+                        repaired++
+                    }
+                }
+                repaired
+            }.onFailure { Timber.tag(TITLE_REPAIR_TAG).e(it, "repair failed for saga $sagaId") }
 
         private suspend fun generateActPrompt(sagaMetadata: SagaMetadata): SplitPrompt {
             remoteConfigService.getJson<NarrativeRules>("narrative_rules")!!
@@ -324,17 +371,19 @@ class ActUseCaseImpl
                     val generateFlow =
                         flow {
                             val synthesized =
-                                gemmaClient.generate<GeneratedContent<UnifiedActUpdate>>(
-                                    promptSplit =
-                                        prompt.mergeInstructions(
-                                            genreConfigService.conversationInstructions(saga.data.genre),
-                                        ),
-                                    requirement = ModelRequirement.HIGH,
-                                )
+                                generateWithTitle({ it.data.act.title }) {
+                                    gemmaClient.generate<GeneratedContent<UnifiedActUpdate>>(
+                                        promptSplit =
+                                            prompt.mergeInstructions(
+                                                genreConfigService.conversationInstructions(saga.data.genre),
+                                            ),
+                                        requirement = ModelRequirement.HIGH,
+                                    )
+                                }
                             if (synthesized == null) {
                                 emit(
                                     StreamingState.Error(
-                                        message = "Act synthesis returned no result",
+                                        message = "Act synthesis returned no result or a blank title",
                                         throwable = IllegalStateException("Act synthesis generation failed"),
                                     ),
                                 )
