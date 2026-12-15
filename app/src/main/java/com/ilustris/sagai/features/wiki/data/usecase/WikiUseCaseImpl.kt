@@ -97,50 +97,20 @@ class WikiUseCaseImpl
                         )!!
                         .mergedItems
 
-                val validItems =
-                    mergedWikis.filter { mergedItem ->
-                        if (mergedItem.secondItem.isNullOrBlank()) {
-                            Timber.d("Skipping item with no merge candidate: ${mergedItem.firstItem}")
-                            return@filter false
-                        }
+                val approved =
+                    WikiMergeGuard.approve(
+                        candidates = mergedWikis,
+                        shown = wikiContents,
+                        current = saga.wikis,
+                    )
+                Timber.d("mergeWikis: model proposed ${mergedWikis.size}, guard approved ${approved.size}")
 
-                        val firstWiki =
-                            saga.wikis.find { it.title.contentEquals(mergedItem.firstItem, true) }
-                        val secondWiki =
-                            saga.wikis.findLast {
-                                it.title.contentEquals(
-                                    mergedItem.secondItem,
-                                    true,
-                                )
-                            }
-                        firstWiki != null && secondWiki != null
-                    }
-
-                validItems.forEach { mergeWiki ->
-                    val firstWiki =
-                        saga.wikis.find { it.title.contentEquals(mergeWiki.firstItem, true) }
-                    val secondWiki =
-                        saga.wikis.find { it.title.contentEquals(mergeWiki.secondItem, true) }
-
-                    firstWiki?.let { wiki ->
-                        val merged =
-                            wikiRepository.updateWiki(
-                                wiki.copy(
-                                    title = mergeWiki.mergedItem.title,
-                                    content = mergeWiki.mergedItem.content,
-                                    type = mergeWiki.mergedItem.type,
-                                    emojiTag = mergeWiki.mergedItem.emojiTag,
-                                ),
-                            )
-                        indexWiki(merged)
-                        secondWiki?.let {
-                            wikiRepository.deleteWiki(it.id)
-                            semanticIndexService.removeSource(it.sagaId, "wiki:${it.id}")
-                        }
-                    }
+                approved.forEach { merge ->
+                    val merged = wikiRepository.updateWiki(merge.merged)
+                    indexWiki(merged)
+                    wikiRepository.deleteWiki(merge.discard.id)
+                    semanticIndexService.removeSource(merge.discard.sagaId, "wiki:${merge.discard.id}")
                 }
-
-                Timber.d("mergeWikis: Updated ${validItems.size} items")
             }
 
         override fun getWikisWithChapter(sagaId: Int): Flow<List<WikiWithChapter>> = wikiRepository.getWikisWithChapter(sagaId)
