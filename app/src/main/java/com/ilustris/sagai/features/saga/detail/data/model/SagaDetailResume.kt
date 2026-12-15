@@ -23,4 +23,7 @@ data class SagaDetailResume(
     val eventsCount: Int = 0,
     val completedActsCount: Int = 0,
     val hasActs: Boolean = false,
-)
+) {
+    /** The chronicles exist once an act was closed (synthesized) or a volume was already sealed. */
+    val hasChronicles: Boolean get() = completedActsCount > 0 || generatedBooks.isNotEmpty()
+}

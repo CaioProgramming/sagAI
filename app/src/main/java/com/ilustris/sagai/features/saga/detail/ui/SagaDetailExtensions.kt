@@ -224,7 +224,7 @@ fun DetailSectionView.InitialSection.miniSection(
                         textStyle = sectionStyle,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     ) {
-                        if (resume.completedActsCount > 0) {
+                        if (resume.hasChronicles) {
                             onAction(DetailAction.OpenChronicles(null))
                         }
                     }

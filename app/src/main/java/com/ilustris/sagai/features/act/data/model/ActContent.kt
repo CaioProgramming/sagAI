@@ -38,9 +38,10 @@ data class ActContent(
         rules: NarrativeRules,
     ): Boolean = chapters.count { it.isComplete(rules) } >= chapterLimit
 
-    // Synthesized, not "has enough chapters" — see NarrativeCheck.narrativelyCompleteTimeline.
+    // Synthesized, not "has enough chapters": the act summary exists. The title is cosmetic (the model can
+    // return it blank) and must not keep a closed act from sealing its book.
     @Suppress("UNUSED_PARAMETER")
-    fun isComplete(rules: NarrativeRules): Boolean = data.title.isNotEmpty() && data.content.isNotEmpty()
+    fun isComplete(rules: NarrativeRules): Boolean = data.content.isNotBlank()
 
     fun emotionalSummary() =
         buildMap {

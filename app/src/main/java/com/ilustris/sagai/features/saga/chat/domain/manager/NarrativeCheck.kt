@@ -155,5 +155,4 @@ private fun ChapterMetadata.narrativelyCompleteChapter(rules: NarrativeRules): B
     data.title.isNotEmpty() && data.content.isNotEmpty()
 
 @Suppress("UNUSED_PARAMETER")
-private fun ActMetadata.narrativelyCompleteAct(rules: NarrativeRules): Boolean =
-    data.title.isNotEmpty() && data.content.isNotEmpty()
+private fun ActMetadata.narrativelyCompleteAct(rules: NarrativeRules): Boolean = isComplete(rules)
