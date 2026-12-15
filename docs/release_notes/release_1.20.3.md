@@ -2,16 +2,8 @@
 
 🇺🇸 English
 
-• Your current objective now lives in the wiki drawer, with a small companion that reacts to the story.
-• Chat suggestions are easier to read and show full character names.
-• Fixes for chronicles that did not show up and wiki entries being merged away.
-• Your story idea is no longer lost when creating a saga fails.
-• Chat messages now slide in one bubble at a time, more smoothly.
+A round of polish to keep your story flowing: smoother chat and screens, your companion and current objective now in the wiki drawer, and fixes for the bumps you might have hit along the way.
 
 🇧🇷 Português
 
-• Seu objetivo atual agora fica na gaveta da wiki, com um pequeno companheiro que reage à história.
-• Sugestões do chat mais fáceis de ler e com o nome completo dos personagens.
-• Correções de crônicas que não apareciam e de itens da wiki que sumiam ao serem mesclados.
-• Sua ideia de história não se perde mais quando a criação da saga falha.
-• As mensagens do chat agora aparecem uma bolha por vez, com uma animação mais fluida.
+Uma rodada de capricho pra sua história fluir melhor: chat e telas mais leves, seu companheiro e o objetivo atual agora na gaveta da wiki, e correções para os tropeços que podiam aparecer no caminho.
