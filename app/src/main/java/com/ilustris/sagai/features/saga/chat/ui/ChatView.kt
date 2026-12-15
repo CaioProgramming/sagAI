@@ -956,7 +956,6 @@ fun ChatContent(
                                                 .fillMaxWidth()
                                                 .wrapContentHeight(),
                                         selectedCharacter = uiState.selectedCharacter,
-                                        typoFix = uiState.typoFixMessage,
                                         inputField = uiState.inputValue,
                                         sendType = uiState.senderType,
                                         isSendingPending = uiState.isSendingPending,

@@ -56,7 +56,6 @@ import com.ilustris.sagai.features.saga.chat.data.model.SceneSummary
 import com.ilustris.sagai.features.saga.chat.data.model.takeIfNamed
 import com.ilustris.sagai.features.saga.chat.data.model.withNonNullLists
 import com.ilustris.sagai.features.saga.chat.data.model.SenderType
-import com.ilustris.sagai.features.saga.chat.data.model.TypoFix
 import com.ilustris.sagai.features.saga.chat.data.voicing.MessageVoicingUseCase
 import com.ilustris.sagai.features.saga.chat.domain.model.joinMessage
 import com.ilustris.sagai.features.saga.chat.repository.MessageRepository
@@ -107,33 +106,6 @@ class MessageUseCaseImpl
         override fun isInDebugMode(): Boolean = isDebugModeEnabled
 
         private suspend fun fetchNarrativeRules() = remoteConfigService.getJson<NarrativeRules>("narrative_rules")!!
-
-        override suspend fun checkMessageTypo(
-            saga: SagaMetadata,
-            message: String,
-        ): RequestResult<TypoFix?> =
-            executeRequest {
-                val sagaContent = sagaRepository.getSagaById(saga.data.id).first() as SagaContent
-
-                val narrativeRules = fetchNarrativeRules()
-                val prompt =
-                    ChatPrompts.checkForTypo(
-                        promptService = promptService,
-                        saga = sagaContent,
-                        conversationDirective = emptyString(),
-                        updateLimit = narrativeRules.loreUpdateLimit,
-                        message = message,
-                    )
-                gemmaClient.generate<TypoFix>(
-                    promptSplit =
-                        prompt.mergeInstructions(
-                            genreConfigService.conversationInstructions(saga.data.genre),
-                        ),
-                    userInteraction = true,
-                    requireTranslation = true,
-                    requirement = ModelRequirement.LOW,
-                )!!
-            }
 
         override suspend fun getSceneContext(saga: SagaMetadata): RequestResult<SceneSummary?> =
             executeRequest {

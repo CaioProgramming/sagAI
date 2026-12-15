@@ -93,8 +93,6 @@ import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.newsaga.ui.GlassChip
 import com.ilustris.sagai.features.newsaga.ui.glassSurface
 import com.ilustris.sagai.features.saga.chat.data.model.SenderType
-import com.ilustris.sagai.features.saga.chat.data.model.TypoFix
-import com.ilustris.sagai.features.saga.chat.data.model.TypoStatus
 import com.ilustris.sagai.features.saga.chat.data.model.icon
 import com.ilustris.sagai.features.saga.chat.data.model.senderForTag
 import com.ilustris.sagai.features.saga.chat.data.model.title
@@ -281,7 +279,6 @@ fun ChatInputView(
     modifier: Modifier = Modifier,
     inputField: TextFieldValue,
     @Suppress("UNUSED_PARAMETER") sendType: SenderType,
-    typoFix: TypoFix?,
     selectedCharacter: Character? = null,
     isSendingPending: Boolean = false,
     @Suppress("UNUSED_PARAMETER") sendingProgress: Float = 0f,
@@ -673,41 +670,6 @@ fun ChatInputView(
                                 )
                             }
                         }
-                    }
-                }
-            }
-        }
-
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        typoFix?.let {
-            if (it.status != TypoStatus.OK) {
-                ModalBottomSheet(
-                    { sendMessage(true) },
-                    sheetState = sheet,
-                    containerColor = Color.Transparent,
-                ) {
-                    Column(
-                        Modifier
-                            .padding(16.dp)
-                            .background(MaterialTheme.colorScheme.surfaceContainer, inputShape)
-                            .padding(16.dp),
-                    ) {
-                        Text(it.friendlyMessage ?: "", modifier = Modifier.alpha(.4f))
-                        Text(
-                            it.suggestedText ?: "",
-                            style = MaterialTheme.typography.bodyLarge.copy(brush = genre.gradient()),
-                        )
-                        Button({
-                            it.suggestedText?.let { t ->
-                                onUpdateInput(
-                                    TextFieldValue(
-                                        t,
-                                        TextRange(t.length),
-                                    ),
-                                )
-                            }
-                            sendMessage(true)
-                        }) { Text(stringResource(R.string.chat_input_fix)) }
                     }
                 }
             }

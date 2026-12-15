@@ -26,17 +26,8 @@ import com.ilustris.sagai.features.saga.chat.data.model.InputMode
 import com.ilustris.sagai.features.saga.chat.data.model.Message
 import com.ilustris.sagai.features.saga.chat.data.model.SceneSummary
 
-data class TypoFixArgs(
-    val sagaMainContext: String,
-    val genreName: String,
-    val conversationDirective: String,
-    val recentContext: String,
-    val message: String,
-)
-
 object ChatPrompts {
     const val CHAT_REACTION_BLUEPRINT = "chat_reaction_blueprint"
-    const val CHAT_WRITING_PAL_BLUEPRINT = "chat_writing_pal_blueprint"
     const val REPLY_GENERATION_BLUEPRINT = "reply_generation_blueprint"
     const val SCENE_SUMMARIZATION_BLUEPRINT = "scene_summarization_blueprint"
 
@@ -375,33 +366,6 @@ object ChatPrompts {
 
         return promptService
             .buildSplitBlueprint(REPLY_GENERATION_BLUEPRINT, argsMap)
-    }
-
-    @Suppress("ktlint:standard:max-line-length")
-    suspend fun checkForTypo(
-        promptService: PromptService,
-        saga: SagaContent,
-        conversationDirective: String,
-        updateLimit: Int,
-        message: String,
-    ): SplitPrompt {
-        val recentContext =
-            conversationHistory(
-                updateLimit,
-                saga,
-                1,
-            )
-
-        val args =
-            TypoFixArgs(
-                sagaMainContext = SagaPrompts.mainContext(saga, ommitCharacter = true),
-                genreName = saga.data.genre.name,
-                conversationDirective = conversationDirective,
-                recentContext = recentContext,
-                message = message,
-            )
-
-        return promptService.buildSplitBlueprint(CHAT_WRITING_PAL_BLUEPRINT, args)
     }
 
     /**

@@ -48,7 +48,6 @@ import com.ilustris.sagai.features.saga.chat.data.model.Message
 import com.ilustris.sagai.features.saga.chat.data.model.MessageContent
 import com.ilustris.sagai.features.saga.chat.data.model.SceneSummary
 import com.ilustris.sagai.features.saga.chat.data.model.SenderType
-import com.ilustris.sagai.features.saga.chat.data.model.TypoStatus
 import com.ilustris.sagai.features.saga.chat.data.usecase.ChatGenerationService
 import com.ilustris.sagai.features.saga.chat.data.usecase.GetInputSuggestionsUseCase
 import com.ilustris.sagai.features.saga.chat.data.usecase.MessageUseCase
@@ -1133,57 +1132,7 @@ class ChatViewModel
 
             Timber.d("Smart Suggestions status: ${uiState.value.smartSuggestionsEnabled}")
 
-            viewModelScope.launch(Dispatchers.IO) {
-                if (userConfirmed || uiState.value.smartSuggestionsEnabled.not()) {
-                    startPendingSend(isAudio)
-                    return@launch
-                }
-
-                if (isAudio) {
-                    checkTypo(isAudio)
-                    return@launch
-                }
-
-                val shouldSkipBalance = isAudio || kotlin.random.Random.nextFloat() < 0.35f
-
-                if (!shouldSkipBalance) {
-                    startPendingSend(isAudio)
-                    return@launch
-                }
-
-                val typoCheck =
-                    messageUseCase.checkMessageTypo(
-                        saga,
-                        text.text,
-                    )
-
-                typoCheck.getSuccess()?.let {
-                    val shouldDisplay = it.suggestedText != text.text
-                    if (shouldDisplay) {
-                        stateManager.updateState { s -> s.copy(typoFixMessage = typoCheck.getSuccess()) }
-                        when (it.status) {
-                            TypoStatus.OK -> {
-                                startPendingSend(isAudio)
-                            }
-
-                            TypoStatus.FIX -> {
-                                stateManager.updateInput(
-                                    TextFieldValue(
-                                        it.suggestedText ?: uiState.value.inputValue.text,
-                                    ),
-                                )
-                                startPendingSend(isAudio)
-                            }
-
-                            TypoStatus.ENHANCEMENT -> {
-                                doNothing()
-                            }
-                        }
-                    }
-                } ?: run {
-                    startPendingSend(isAudio)
-                }
-            }
+            viewModelScope.launch(Dispatchers.IO) { startPendingSend(isAudio) }
         }
 
         private fun startPendingSend(isAudio: Boolean) {
@@ -1208,42 +1157,6 @@ class ChatViewModel
             val isActuallyAudio = isAudio || uiState.value.isAudioInput
             stateManager.updateAudioInput(false)
             sendMessage(message, true, currentTimeline.data.sceneSummary, isActuallyAudio)
-        }
-
-        private fun checkTypo(isAudio: Boolean = false) {
-            val saga = uiState.value.sagaContent ?: return
-            val text = uiState.value.inputValue.text
-            viewModelScope.launch {
-                val typoCheck =
-                    messageUseCase.checkMessageTypo(
-                        saga,
-                        text,
-                    )
-
-                typoCheck.getSuccess()?.let {
-                    val shouldDisplay = it.status != TypoStatus.OK
-                    if (shouldDisplay) {
-                        stateManager.updateState { s -> s.copy(typoFixMessage = typoCheck.getSuccess()) }
-                    }
-                    when (it.status) {
-                        TypoStatus.OK, TypoStatus.ENHANCEMENT -> {
-                            stateManager.updateInput(
-                                uiState.value.inputValue.copy(
-                                    text = it.suggestedText ?: uiState.value.inputValue.text,
-                                ),
-                            )
-                            sendInput(userConfirmed = true, isAudio = isAudio)
-                        }
-
-                        TypoStatus.FIX -> {
-                            stateManager.updateInput(
-                                TextFieldValue(it.suggestedText ?: uiState.value.inputValue.text),
-                            )
-                            sendInput(userConfirmed = true, isAudio = isAudio)
-                        }
-                    }
-                }
-            }
         }
 
         private fun sendMessage(
@@ -1318,7 +1231,6 @@ class ChatViewModel
                                         retryAiResponse(message)
                                     },
                             )
-                            stateManager.updateState { s -> s.copy(typoFixMessage = null) }
                             updateLoading(false)
                             stateManager.updateInput(TextFieldValue())
                         }
@@ -1326,7 +1238,7 @@ class ChatViewModel
         }
 
         private fun resetSuggestions() {
-            stateManager.updateState { it.copy(typoFixMessage = null, suggestions = emptyList()) }
+            stateManager.updateState { it.copy(suggestions = emptyList()) }
         }
 
         private fun updateLoading(isLoading: Boolean) {
