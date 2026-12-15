@@ -1,7 +1,7 @@
-package com.ilustris.sagai.core.services.model
+package com.ilustris.sagai.features.saga.chat.data.model
 
 /**
- * Face spec for the dragon mascot, one per [com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone].
+ * Face spec for the mascot, one per [com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone].
  *
  * Eye and lid values are multipliers or angles over the base face — the geometry itself (silhouette,
  * eye shape, motion) lives in the composable, not in Remote Config. Angles are in radians.

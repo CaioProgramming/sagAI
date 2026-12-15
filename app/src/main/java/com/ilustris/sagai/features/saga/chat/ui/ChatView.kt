@@ -129,7 +129,6 @@ import com.ilustris.sagai.features.home.data.model.flatChapters
 import com.ilustris.sagai.features.home.data.model.flatMessages
 import com.ilustris.sagai.features.home.data.model.getCurrentTimeLine
 import com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone
-import com.ilustris.sagai.features.saga.chat.ui.components.ChatMascotEyes
 import com.ilustris.sagai.features.home.data.model.subtitleActAndChapterOrdinals
 import com.ilustris.sagai.features.home.data.model.toInfo
 import com.ilustris.sagai.features.live.ui.liveSpeakerKey
@@ -156,6 +155,7 @@ import com.ilustris.sagai.features.saga.chat.ui.components.milestone.NarrativeBa
 import com.ilustris.sagai.features.saga.detail.review.domain.ReviewGenerationState
 import com.ilustris.sagai.features.saga.detail.ui.RecapHeroCard
 import com.ilustris.sagai.features.saga.detail.ui.SagaReview
+import com.ilustris.sagai.features.saga.chat.ui.components.ObjectivePin
 import com.ilustris.sagai.features.saga.detail.ui.SagaWikiView
 import com.ilustris.sagai.features.saga.detail.ui.sagaHeaderComponent
 import com.ilustris.sagai.features.share.domain.model.ShareType
@@ -325,6 +325,16 @@ fun ChatView(
                                             sharedTransitionScope = sharedTransitionScope,
                                             animatedVisibilityScope = animatedVisibilityScope,
                                             interceptSystemBack = drawerState.isOpen,
+                                            headerExtra = {
+                                                ObjectivePin(
+                                                    objective = displaySaga.getCurrentTimeLine()?.data?.displayObjective(),
+                                                    tone =
+                                                        displaySaga.flatMessages().lastOrNull()?.message?.emotionalTone
+                                                            ?: EmotionalTone.NEUTRAL,
+                                                    genre = displaySaga.data.genre,
+                                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                                )
+                                            },
                                         )
                                     }
                                 },
@@ -1037,16 +1047,6 @@ fun ChatContent(
                                     },
                                 )
                             } else {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                ChatMascotEyes(
-                                    tone =
-                                        content.flatMessages().lastOrNull()?.message?.emotionalTone
-                                            ?: EmotionalTone.NEUTRAL,
-                                    objective = content.getCurrentTimeLine()?.data?.displayObjective(),
-                                    genre = saga.genre,
-                                    isTyping = uiState.inputValue.text.isNotEmpty(),
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
                                 SagaTopBar(
                                     saga.title,
                                     subtitle,
@@ -1076,7 +1076,6 @@ fun ChatContent(
                                         }
                                     },
                                 )
-                                }
                             }
                         }
 
