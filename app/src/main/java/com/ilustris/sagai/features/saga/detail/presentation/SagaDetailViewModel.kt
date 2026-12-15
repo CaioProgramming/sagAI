@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.ilustris.sagai.features.act.data.usecase.ActUseCase
 import javax.inject.Inject
+import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 
 @HiltViewModel
@@ -141,14 +142,20 @@ class SagaDetailViewModel
 
         private fun repairBlankActTitlesOnce(sagaId: Int) {
             if (!titleRepairAttempted.add(sagaId)) return
-            viewModelScope.launch(Dispatchers.IO) { actUseCase.repairBlankActTitles(sagaId) }
+            viewModelScope.launch(Dispatchers.IO) {
+                actUseCase.repairBlankActTitles(sagaId).also {
+                    Timber.tag("ActTitleRepair").d("saga $sagaId repair result: $it")
+                }
+            }
         }
 
         fun fetchSagaDetails(sagaId: Int) {
+            // Before the early return: this ViewModel is activity-scoped, so a saga already
+            // loaded in this process would otherwise never reach the repair.
+            repairBlankActTitlesOnce(sagaId)
             if (sagaResume.value?.saga?.id == sagaId) {
                 return
             }
-            repairBlankActTitlesOnce(sagaId)
             fetchJob?.cancel()
             // This ViewModel is activity-scoped and outlives each detail visit, so a
             // previous saga's Error state must not leak into the next one.

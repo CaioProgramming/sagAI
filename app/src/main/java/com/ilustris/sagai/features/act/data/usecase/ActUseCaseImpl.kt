@@ -39,6 +39,7 @@ import com.ilustris.sagai.features.wiki.data.usecase.WikiUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import timber.log.Timber
 import javax.inject.Inject
 
 class ActUseCaseImpl
@@ -69,6 +70,7 @@ class ActUseCaseImpl
             }
 
         private companion object {
+            const val TITLE_REPAIR_TAG = "ActTitleRepair"
             val ACT_OUTPUT_EXCLUSIONS = listOf("id", "sagaId", "currentChapterId", "introduction")
         }
 
@@ -202,23 +204,29 @@ class ActUseCaseImpl
             executeRequest {
                 val fullSaga = sagaRepository.getSagaById(sagaId).first() as SagaContent
                 var repaired = 0
-                fullSaga.acts.filter { it.data.needsTitleRepair() }.forEach { act ->
+                val broken = fullSaga.acts.filter { it.data.needsTitleRepair() }
+                Timber.tag(TITLE_REPAIR_TAG).d("saga $sagaId: ${fullSaga.acts.size} acts, blank-title acts=${broken.map { it.data.id }}")
+                broken.forEach { act ->
                     // Instructions come from the act conclusion blueprint; only the title is kept.
                     val prompt =
                         ActPrompts.generateActConclusion(promptService, fullSaga, act, emptyString())
                     val title =
                         generateTitledAct(prompt, fullSaga.data.genre)?.title?.trim()
-                            ?: return@forEach
+                    if (title.isNullOrBlank()) {
+                        Timber.tag(TITLE_REPAIR_TAG).w("act ${act.data.id}: model returned no usable title")
+                        return@forEach
+                    }
                     // Re-read so a title written meanwhile is never overwritten.
                     val latest =
                         actRepository.getActsBySagaId(sagaId).first().find { it.id == act.data.id }
                     if (latest != null && latest.needsTitleRepair()) {
                         updateAct(latest.copy(title = title))
+                        Timber.tag(TITLE_REPAIR_TAG).i("act ${latest.id}: title repaired to \"$title\"")
                         repaired++
                     }
                 }
                 repaired
-            }
+            }.onFailure { Timber.tag(TITLE_REPAIR_TAG).e(it, "repair failed for saga $sagaId") }
 
         private suspend fun generateActPrompt(sagaMetadata: SagaMetadata): SplitPrompt {
             remoteConfigService.getJson<NarrativeRules>("narrative_rules")!!
