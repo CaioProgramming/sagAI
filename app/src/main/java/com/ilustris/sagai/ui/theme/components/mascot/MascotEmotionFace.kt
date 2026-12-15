@@ -7,7 +7,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ilustris.sagai.core.services.model.MascotExpression
+import com.ilustris.sagai.features.saga.chat.data.model.MascotExpression
 import com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone
 import com.ilustris.sagai.ui.theme.levitate
 import kotlin.time.Duration.Companion.seconds

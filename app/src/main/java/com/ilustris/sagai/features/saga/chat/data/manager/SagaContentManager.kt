@@ -24,7 +24,6 @@ interface SagaContentManager {
     val contentReasoning: MutableStateFlow<String?>
 
     val milestoneUpdate: MutableStateFlow<SagaMilestone?>
-    val showObjectiveOverlay: StateFlow<Boolean>
 
     /**
      * One-shot signal (sagaId), emitted once per rising edge into
@@ -101,10 +100,6 @@ interface SagaContentManager {
         sagaId: Int,
         timeInMillis: Long,
     )
-
-    suspend fun showObjective()
-
-    fun dismissObjective()
 
     suspend fun getCurrentObjective(sceneSummary: SceneSummary)
 

@@ -1,6 +1,6 @@
 package com.ilustris.sagai.core.services
 
-import com.ilustris.sagai.core.services.model.MascotExpression
+import com.ilustris.sagai.features.saga.chat.data.model.MascotExpression
 import com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone
 import timber.log.Timber
 import javax.inject.Inject

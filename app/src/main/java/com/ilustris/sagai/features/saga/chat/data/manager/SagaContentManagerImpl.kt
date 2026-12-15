@@ -161,8 +161,6 @@ class SagaContentManagerImpl
         private val _milestoneChainReady =
             MutableSharedFlow<Int>(replay = 0, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         override val milestoneChainReady: SharedFlow<Int> = _milestoneChainReady
-        private val _showObjectiveOverlay = MutableStateFlow(false)
-        override val showObjectiveOverlay: StateFlow<Boolean> = _showObjectiveOverlay.asStateFlow()
 
         // Advance-trigger bottom island gating that's purely a UI concern (onboarding overlays,
         // message-selection mode, chat-reply generation) — forwarded by the chat screen via
@@ -443,19 +441,6 @@ class SagaContentManagerImpl
             sagaHistoryUseCase.updateSaga(updatedSaga)
         }
 
-        override suspend fun showObjective() {
-            val saga = content.value ?: return
-            val currentTimeline = saga.getCurrentTimeLine() ?: return
-            val objective = currentTimeline.data.displayObjective()
-            if (objective.isNullOrBlank().not()) {
-                _showObjectiveOverlay.value = true
-            }
-        }
-
-        override fun dismissObjective() {
-            _showObjectiveOverlay.value = false
-        }
-
         /**
          * Tears the manager down to a blank slate for a genuinely new saga. Only [loadSaga] may
          * call this, and only from its own "is this a different saga than the one already live"
@@ -483,7 +468,6 @@ class SagaContentManagerImpl
             _sceneSummary.value = null
             isMilestoneActive.value = false
             milestoneUpdate.value = null
-            _showObjectiveOverlay.value = false
             content.value = null
             lastObservedMessageCount = -1
         }
@@ -927,7 +911,7 @@ class SagaContentManagerImpl
                         LoadingIslandContent(reasoning = reasoning, genre = genre)
                     }
 
-                    // The objective now lives on the mascot's eyes in the chat header.
+                    // The objective lives on the pin in the wiki drawer.
                     else -> null
                 }
             chatIslandService.setTop(topContent)
@@ -1579,7 +1563,6 @@ class SagaContentManagerImpl
                         )
                     timelineUseCase.updateTimeline(updatedTimeline)
                     _sceneSummary.value = sceneSummary
-                    showObjective()
                 }
             }
         }

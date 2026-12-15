@@ -141,7 +141,6 @@ class ChatViewModel
         private var mediaObserverJob: kotlinx.coroutines.Job? = null
         private var processingObserverJob: kotlinx.coroutines.Job? = null
         private var sceneSummaryObserverJob: kotlinx.coroutines.Job? = null
-        private var objectiveObserverJob: kotlinx.coroutines.Job? = null
         private var reasoningObserverJob: kotlinx.coroutines.Job? = null
         private var characterObserverJob: kotlinx.coroutines.Job? = null
         private var fullWikiObserverJob: kotlinx.coroutines.Job? = null
@@ -335,16 +334,6 @@ class ChatViewModel
                     sagaContentManager.dismissMilestone()
                 }
 
-                is ChatUiAction.DismissObjective -> {
-                    sagaContentManager.dismissObjective()
-                }
-
-                is ChatUiAction.ShowObjective -> {
-                    viewModelScope.launch {
-                        sagaContentManager.showObjective()
-                    }
-                }
-
                 is ChatUiAction.AdvanceNarrative -> {
                     generationJob =
                         viewModelScope.launch(Dispatchers.IO) {
@@ -481,9 +470,6 @@ class ChatViewModel
             sceneSummaryObserverJob?.cancel()
             sceneSummaryObserverJob = observeSceneSummary()
 
-            objectiveObserverJob?.cancel()
-            objectiveObserverJob = observeObjectiveOverlay()
-
             reasoningObserverJob?.cancel()
             reasoningObserverJob = observeReasoning()
 
@@ -556,13 +542,6 @@ class ChatViewModel
             viewModelScope.launch(Dispatchers.IO) {
                 sagaContentManager.sceneSummary.collect { summary ->
                     stateManager.updateState { it.copy(sceneSummary = summary) }
-                }
-            }
-
-        private fun observeObjectiveOverlay() =
-            viewModelScope.launch(Dispatchers.IO) {
-                sagaContentManager.showObjectiveOverlay.collect { show ->
-                    stateManager.updateShowCurrentObjective(show)
                 }
             }
 
