@@ -117,4 +117,29 @@ class PromptServiceTest {
 
             assertEquals(6, examples.count { rendered.contains(it.getValue("look")) })
         }
+
+    @Test
+    fun `buildSplitBlueprint without template sends every data class field and keeps instructions`() =
+        runBlocking {
+            val blueprint =
+                PromptBlueprint(
+                    directives = mapOf("FULL_CHRONICLE" to "Write the full chapter chronicle."),
+                    template = null,
+                )
+            coEvery { remoteConfigService.getJson<PromptBlueprint>("test_key", any()) } returns blueprint
+
+            val result =
+                promptService.buildSplitBlueprint(
+                    "test_key",
+                    com.ilustris.sagai.core.ai.prompts.ChapterGenerationArgs(
+                        chapterContext = "CTX",
+                        characterIndex = "IDX",
+                        narrativeStyle = "STYLE",
+                    ),
+                )
+
+            assertTrue(result.processedTemplate.startsWith("# TASK CONTEXT"))
+            listOf("CTX", "IDX", "STYLE").forEach { assertTrue(result.processedTemplate.contains(it)) }
+            assertTrue(result.renderInstructions().toString().contains("Write the full chapter chronicle."))
+        }
 }

@@ -81,6 +81,7 @@ object ChapterPrompts {
         return promptService.buildSplitBlueprint(
             CHAPTER_INTRODUCTION_BLUEPRINT,
             buildMap {
+                put("sagaMainContext", SagaPrompts.mainContext(sagaContent))
                 put("storyContext", storyContext.toAINormalize())
             },
         )

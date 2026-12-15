@@ -70,7 +70,7 @@ class AIAuditLogUseCaseImpl
                                 originalBlueprint?.toAINormalize(blueprintExclusions)
                                     ?: "Blueprint not found for key: $blueprintKey"
                             ),
-                        "pipelineData" to log.toAINormalize(logExclusions),
+                        "aiLog" to log.toAINormalize(logExclusions),
                     )
 
                 val prompt =
