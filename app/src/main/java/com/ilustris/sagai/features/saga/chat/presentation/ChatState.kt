@@ -14,7 +14,6 @@ import com.ilustris.sagai.features.onboarding.data.OnboardingType
 import com.ilustris.sagai.features.saga.chat.data.model.Message
 import com.ilustris.sagai.features.saga.chat.data.model.SceneSummary
 import com.ilustris.sagai.features.saga.chat.data.model.SenderType
-import com.ilustris.sagai.features.saga.chat.data.model.TypoFix
 import com.ilustris.sagai.features.saga.chat.domain.manager.NarrativeUiState
 import com.ilustris.sagai.features.saga.chat.domain.model.Suggestion
 import com.ilustris.sagai.features.saga.chat.presentation.model.SagaMilestone
@@ -56,7 +55,6 @@ data class ChatUiState(
     val revealCharacter: Character? = null,
     val inputValue: TextFieldValue = TextFieldValue(),
     val senderType: SenderType = SenderType.CHARACTER,
-    val typoFixMessage: TypoFix? = null,
     val messageEffectsEnabled: Boolean = true,
     val newCharacterReveal: Int? = null,
     val notificationsEnabled: Boolean = true,

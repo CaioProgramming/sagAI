@@ -853,7 +853,6 @@ private fun ChatInputPreview(genre: Genre) {
             onRequestAudio = {},
             onStopGeneration = {},
             suggestions = emptyList(),
-            typoFix = null,
         )
     }
 }
