@@ -29,6 +29,8 @@ data class NewSagaUiState(
     val focusedIndex: Int = 0,
     val isReadyToSave: Boolean = false,
     val error: String? = null,
+    /** The idea of a request that failed, handed back to the input so it is not typed again. */
+    val restoredPrompt: String? = null,
     val savingError: String? = null,
     val currentVisualConfig: GenreVisualConfig? = null,
     val genresVisuals: List<Pair<Genre, GenreVisualConfig?>>? = null,

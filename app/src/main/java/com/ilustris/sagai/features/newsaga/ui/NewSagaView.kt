@@ -89,6 +89,10 @@ fun NewSagaView(
     var userInput by remember { mutableStateOf("") }
     val defaultCreationMessage = stringResource(R.string.saga_description_subtitle)
 
+    LaunchedEffect(uiState.restoredPrompt) {
+        uiState.restoredPrompt?.let { userInput = it }
+    }
+
     LaunchedEffect(effect) {
         when (effect) {
             is Effect.Navigate -> onNavigate((effect as Effect.Navigate).key)
