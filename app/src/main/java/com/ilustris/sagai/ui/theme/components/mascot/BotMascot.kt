@@ -39,4 +39,4 @@ fun BotMascot(
     }
 }
 
-private val EYES_INSET = 6.dp
+private val EYES_INSET = 5.dp

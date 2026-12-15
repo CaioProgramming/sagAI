@@ -53,7 +53,7 @@ fun ObjectivePin(
                 .background(genre.color.copy(alpha = .12f))
                 .border(1.dp, genre.color.copy(alpha = .35f), shape)
                 .semantics(mergeDescendants = true) { contentDescription = "$label: $objective" }
-                .padding(12.dp),
+                .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -61,7 +61,7 @@ fun ObjectivePin(
             expression = expression,
             color = genre.color,
             eyeColor = genre.iconColor,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(40.dp),
         )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
