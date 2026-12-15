@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.ilustris.sagai.features.act.data.usecase.ActUseCase
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -43,6 +44,7 @@ class SagaDetailViewModel
         private val sagaImmersiveSession: SagaImmersiveSession,
         private val stringResourceHelper: StringResourceHelper,
         private val reviewGenerationCoordinator: ReviewGenerationCoordinator,
+        private val actUseCase: ActUseCase,
     ) : ViewModel() {
         private val _state = MutableStateFlow<State>(State.Success(Unit))
         val state: StateFlow<State> = _state.asStateFlow()
@@ -134,10 +136,19 @@ class SagaDetailViewModel
 
         private var fetchJob: kotlinx.coroutines.Job? = null
 
+        // One repair attempt per saga per process: a failed attempt is not retried until the app restarts.
+        private val titleRepairAttempted = mutableSetOf<Int>()
+
+        private fun repairBlankActTitlesOnce(sagaId: Int) {
+            if (!titleRepairAttempted.add(sagaId)) return
+            viewModelScope.launch(Dispatchers.IO) { actUseCase.repairBlankActTitles(sagaId) }
+        }
+
         fun fetchSagaDetails(sagaId: Int) {
             if (sagaResume.value?.saga?.id == sagaId) {
                 return
             }
+            repairBlankActTitlesOnce(sagaId)
             fetchJob?.cancel()
             // This ViewModel is activity-scoped and outlives each detail visit, so a
             // previous saga's Error state must not leak into the next one.
