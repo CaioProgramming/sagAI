@@ -256,7 +256,7 @@ fun SagaDetailInitialContent(
                 val hasBuiltChapter = resume.chapters.any { it.content.isNotEmpty() }
                 RequestSection.entries.filterNot { it == RequestSection.BRAIN }.forEach {
                     if (it == RequestSection.CHAPTERS && !hasBuiltChapter) return@forEach
-                    if (it == RequestSection.ACTS && (!hasBuiltChapter || resume.completedActsCount < 1)) return@forEach
+                    if (it == RequestSection.ACTS && (!hasBuiltChapter || !resume.hasChronicles)) return@forEach
                     item(span = { GridItemSpan(columnCount) }) {
                         section.miniSection(
                             it,
@@ -361,7 +361,7 @@ fun SagaDetailInitialContent(
                     }
                 }
 
-                if (resume.completedActsCount < 1) {
+                if (!resume.hasChronicles) {
                     item(span = { GridItemSpan(columnCount) }) {
                         SagaSectionEmptyState(
                             title = stringResource(R.string.saga_detail_acts_no_acts_title),

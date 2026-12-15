@@ -81,7 +81,7 @@ data class ActMetadata(
     fun isFull(rules: NarrativeRules): Boolean = chapters.count { it.isComplete(rules) } >= rules.chapterUpdateLimit
 
     @Suppress("UNUSED_PARAMETER")
-    fun isComplete(rules: NarrativeRules): Boolean = data.title.isNotBlank() && data.content.isNotBlank()
+    fun isComplete(rules: NarrativeRules): Boolean = data.content.isNotBlank()
 
     fun actSummary(showEvents: Boolean = true): String =
         buildString {
