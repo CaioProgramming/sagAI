@@ -34,6 +34,7 @@ fun WikiContent(
     onBackClick: () -> Unit,
     titleModifier: Modifier = Modifier,
     onHoldWiki: (Wiki) -> Unit = {},
+    headerExtra: @Composable () -> Unit = {},
 ) {
     val gridState = rememberLazyGridState()
 
@@ -70,6 +71,8 @@ fun WikiContent(
                                 .padding(16.dp)
                                 .fillMaxWidth(),
                     )
+
+                    headerExtra()
                 }
             },
             onHoldWiki = onHoldWiki,

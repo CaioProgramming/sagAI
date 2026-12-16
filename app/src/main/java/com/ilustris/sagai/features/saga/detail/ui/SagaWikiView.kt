@@ -31,6 +31,7 @@ fun SagaWikiView(
     animatedVisibilityScope: AnimatedContentScope,
     /** When false, this composable does not consume the system back gesture (e.g. wiki shown in a closed drawer slot). */
     interceptSystemBack: Boolean = true,
+    headerExtra: @Composable () -> Unit = {},
     viewModel: WikiViewModel = hiltViewModel(),
 ) {
     val saga by viewModel.saga.collectAsStateWithLifecycle()
@@ -68,6 +69,7 @@ fun SagaWikiView(
                     sagaId = sagaContent.id,
                     groups = groups,
                     onBackClick = onBack,
+                    headerExtra = headerExtra,
                     onHoldWiki = {
                         // viewModel.reviewWiki(it)
                     },

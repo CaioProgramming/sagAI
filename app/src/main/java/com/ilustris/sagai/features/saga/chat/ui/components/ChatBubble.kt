@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -18,6 +19,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -124,26 +126,14 @@ import com.ilustris.sagai.ui.theme.sagaShape
 import com.ilustris.sagai.ui.theme.toEasing
 import kotlinx.coroutines.delay
 import java.io.File
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 /** Inner padding around a bubble's text — also what the block splitter measures against. */
 private val BUBBLE_TEXT_PADDING = 16.dp
 
-/**
- * Floor for a block's typing duration, so a one/two-word block isn't a blink. Paired with
- * [MAX_BLOCK_DURATION] below to bound [BubbleStyle.charDuration]'s otherwise-unbounded
- * per-character scaling (see that field's doc) at both ends.
- */
-private val MIN_BLOCK_DURATION = 1200.milliseconds
-
-/**
- * Ceiling for a single block's typing duration — without this, an unusually long block (a big
- * paragraph that didn't get split further) would type out for a distractingly long time at a
- * fixed chars/sec pace. 4.5s comfortably covers a long sentence without stalling the
- * conversation on a rare outlier.
- */
-private val MAX_BLOCK_DURATION = 4500.milliseconds
+/** Reading beat before the next block of a message slides in, scaled by the block just shown. */
+private const val REVEAL_MS_PER_CHAR = 15L
+private const val MIN_REVEAL_PAUSE_MS = 500L
+private const val MAX_REVEAL_PAUSE_MS = 1500L
 
 /**
  * Shared spec for every `animateContentSize()` around a message bubble (the message row, the
@@ -160,7 +150,6 @@ private val BUBBLE_RESIZE_SPEC: FiniteAnimationSpec<IntSize> =
 private data class BubbleBlock(
     val text: String,
     val isAnimated: Boolean,
-    val duration: Duration,
     /** True for the final block of the message — carries the bits that show up only once. */
     val isLast: Boolean,
 )
@@ -251,11 +240,6 @@ fun ChatBubble(
     messageEffectsEnabled: Boolean = true,
     /** The message a search jump just landed on, outlined briefly so the reader can spot it. */
     isSearchHit: Boolean = false,
-    // Lets a caller pace several unread messages one at a time instead of all typing at once —
-    // see ChatView.kt's activeRevealId. Default true so callers that don't coordinate pacing
-    // (previews, etc.) keep today's "animate as soon as visible" behavior.
-    revealTurn: Boolean = true,
-    onRevealComplete: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
@@ -289,7 +273,6 @@ fun ChatBubble(
                 )
             }
         }
-    val charDuration = bubbleStyle.charDuration
     val bubbleShape = genre.bubble(bubbleStyle.tailAlignment)
     val avatarShape = genre.avatarShape()
     val decorationOverlay = genre.chatBubbleDecorationOverlay(bubbleShape, isUser)
@@ -519,10 +502,7 @@ fun ChatBubble(
                                         message.status == MessageStatus.LOADING -> {
                                             Modifier
                                                 .alpha(.7f)
-                                                .emotionalEntrance(
-                                                    message.emotionalTone,
-                                                    messageEffectsEnabled,
-                                                ).wrapContentSize()
+                                                .wrapContentSize()
                                                 .rotatingGradientBorder(
                                                     shape = blockShape,
                                                     colors = palette,
@@ -537,10 +517,7 @@ fun ChatBubble(
 
                                         isSpokenBubble -> {
                                             clickableModifier(blockShape)
-                                                .emotionalEntrance(
-                                                    message.emotionalTone,
-                                                    messageEffectsEnabled,
-                                                ).wrapContentSize()
+                                                .wrapContentSize()
                                                 .background(bubbleStyle.backgroundColor, blockShape)
                                         }
 
@@ -675,13 +652,11 @@ fun ChatBubble(
                                                 } else {
                                                     TypewriterText(
                                                         text = text,
-                                                        isAnimated = block.isAnimated,
+                                                        isAnimated = false,
                                                         genre = genre,
                                                         mainCharacter = mainCharacter?.data,
                                                         characters = characters,
                                                         wiki = wikis,
-                                                        duration = block.duration,
-                                                        easing = EaseIn,
                                                         onAnnotationClick = { data ->
                                                             tooltipData = data
                                                         },
@@ -733,59 +708,33 @@ fun ChatBubble(
                                                 enabled = !hasValidAudio,
                                             )
 
-                                        // Waits for revealTurn too, not just isAnimated: several
-                                        // unread messages composing at once (opening the chat with
-                                        // a backlog) used to all start typing simultaneously with
-                                        // no coordination — this is what actually stalls until the
-                                        // caller (ChatView.kt) grants this specific message its
-                                        // turn, so only one message types at a time.
-                                        var revealedBlocks by remember(message.id, blocks.size, isAnimated, revealTurn) {
-                                            mutableIntStateOf(
-                                                when {
-                                                    !isAnimated -> blocks.size
-                                                    !revealTurn -> 0
-                                                    else -> 1
-                                                },
-                                            )
-                                        }
-
-                                        // Blocks reveal one at a time, each block's own duration
-                                        // scaled directly off its own character count (not a
-                                        // fixed total budget divided across however many blocks
-                                        // the message happened to split into) — so pacing feels
-                                        // organic and consistent: a short aside always flashes by
-                                        // quickly and a long line always gets proportionally more
-                                        // time, regardless of how many other blocks are in the
-                                        // same message. Bounded by MIN/MAX_BLOCK_DURATION so a
-                                        // one-word block isn't a blink and a rare huge paragraph
-                                        // doesn't stall the conversation.
-                                        val blockDurations =
-                                            remember(blocks, charDuration) {
-                                                blocks.map { block ->
-                                                    (charDuration * block.length)
-                                                        .coerceIn(MIN_BLOCK_DURATION, MAX_BLOCK_DURATION)
-                                                }
+                                        // Decided once per message: marking it viewed flips
+                                        // canAnimate, which must not cut a reveal that is running.
+                                        val revealsInSequence = remember(message.id) { isAnimated }
+                                        var revealedCount by remember(message.id) { mutableIntStateOf(0) }
+                                        val visibleBlocks =
+                                            if (revealsInSequence) {
+                                                revealedCount.coerceAtMost(blocks.size)
+                                            } else {
+                                                blocks.size
                                             }
 
-                                        LaunchedEffect(message.id, blocks.size, isAnimated, revealTurn) {
-                                            if (isAnimated && revealTurn) {
-                                                blocks.indices.forEach { index ->
-                                                    delay(blockDurations[index])
-                                                    if (index < blocks.lastIndex) {
-                                                        revealedBlocks = index + 2
+                                        LaunchedEffect(message.id, blocks.size) {
+                                            if (revealsInSequence) {
+                                                while (revealedCount < blocks.size) {
+                                                    if (revealedCount > 0) {
+                                                        delay(
+                                                            (blocks[revealedCount - 1].length * REVEAL_MS_PER_CHAR)
+                                                                .coerceIn(MIN_REVEAL_PAUSE_MS, MAX_REVEAL_PAUSE_MS),
+                                                        )
                                                     }
+                                                    revealedCount++
                                                 }
-                                                onRevealComplete()
                                             }
-                                            // canAnimate is "not viewed yet". Marking it even when
-                                            // effects are off matters: otherwise those messages stay
-                                            // unviewed forever and would all animate at once the day
-                                            // the reader turns effects back on. Gated on revealTurn
-                                            // when actually animated — marking viewed before this
-                                            // message ever got its turn would make canAnimate false
-                                            // by the time its turn *does* come, skipping the
-                                            // animation entirely.
-                                            if (canAnimate && (!isAnimated || revealTurn)) {
+                                            // canAnimate is "not viewed yet". Marked even with
+                                            // effects off, or those messages would all animate at
+                                            // once the day the reader turns effects back on.
+                                            if (canAnimate) {
                                                 onAction(MessageAction.MarkViewed(message.id))
                                             }
                                         }
@@ -806,12 +755,12 @@ fun ChatBubble(
                                                 horizontalAlignment =
                                                     if (isUser) Alignment.End else Alignment.Start,
                                             ) {
-                                                blocks.take(revealedBlocks).forEachIndexed { index, blockText ->
+                                                blocks.take(visibleBlocks).forEachIndexed { index, blockText ->
                                                     key(index) {
                                                         // The tail always sits on the block that is
                                                         // currently last on screen, so the group
                                                         // never looks broken mid-reveal.
-                                                        val isTailBlock = index == revealedBlocks - 1
+                                                        val isTailBlock = index == visibleBlocks - 1
                                                         val blockShape =
                                                             if (isTailBlock) {
                                                                 bubbleShape
@@ -825,7 +774,6 @@ fun ChatBubble(
                                                             BubbleBlock(
                                                                 text = blockText,
                                                                 isAnimated = isAnimated,
-                                                                duration = blockDurations[index],
                                                                 isLast = index == blocks.lastIndex,
                                                             )
                                                         // Genre decorations only dress the tail block
@@ -879,20 +827,30 @@ fun ChatBubble(
                                                             } else {
                                                                 null
                                                             }
-                                                        BubbleBlockContainer(
-                                                            genre = genre,
-                                                            decorationBackground = blockDecorationBackground,
-                                                            decorationOverlay = blockDecorationOverlay,
-                                                            constraintDecorationBackground = blockConstraintDecorationBackground,
-                                                            constraintDecorationOverlay = blockConstraintDecorationOverlay,
-                                                            contentModifier =
-                                                                bubbleContentModifierFor(
-                                                                    blockShape,
-                                                                    if (index == 0) 4.dp else 6.dp,
-                                                                    if (block.isLast) 4.dp else 6.dp,
-                                                                ),
-                                                            content = { bubbleTextContent(block) },
-                                                        )
+                                                        val entrance =
+                                                            remember {
+                                                                MutableTransitionState(!revealsInSequence)
+                                                                    .apply { targetState = true }
+                                                            }
+                                                        AnimatedVisibility(
+                                                            visibleState = entrance,
+                                                            enter = slideInVertically { it / 2 } + fadeIn(),
+                                                        ) {
+                                                            BubbleBlockContainer(
+                                                                genre = genre,
+                                                                decorationBackground = blockDecorationBackground,
+                                                                decorationOverlay = blockDecorationOverlay,
+                                                                constraintDecorationBackground = blockConstraintDecorationBackground,
+                                                                constraintDecorationOverlay = blockConstraintDecorationOverlay,
+                                                                contentModifier =
+                                                                    bubbleContentModifierFor(
+                                                                        blockShape,
+                                                                        if (index == 0) 4.dp else 6.dp,
+                                                                        if (block.isLast) 4.dp else 6.dp,
+                                                                    ),
+                                                                content = { bubbleTextContent(block) },
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1213,16 +1171,6 @@ data class BubbleStyle(
     val backgroundColor: Color,
     val textColor: Color,
     val tailAlignment: BubbleTailAlignment,
-    /**
-     * Typing duration *per character*, not a flat per-message total — each block's own duration
-     * (see the `blockDurations` calc in [ChatBubble]) scales directly off its own length times
-     * this rate, bounded by `MIN_BLOCK_DURATION`/`MAX_BLOCK_DURATION`. Used to be a flat 2-3s
-     * total budget split proportionally across however many blocks a message had, which made
-     * pacing inconsistent — a message that split into more pieces got faster per piece for no
-     * reason related to its actual content. Per-char scaling keeps typing speed constant
-     * regardless of how a message happens to be segmented.
-     */
-    val charDuration: Duration,
     val horizontalArrangement: Arrangement.Horizontal,
     val animationEnabled: Boolean,
 ) {
@@ -1255,7 +1203,6 @@ data class BubbleStyle(
             backgroundColor = genre.resolveFill(backgroundColor.darker(.15f), true),
             textColor = textColor,
             tailAlignment = BubbleTailAlignment.BottomRight,
-            charDuration = 30.milliseconds,
             horizontalArrangement = Arrangement.End,
             false,
         )
@@ -1269,7 +1216,6 @@ data class BubbleStyle(
             backgroundColor = genre.resolveFill(backgroundColor, false),
             textColor = textColor,
             tailAlignment = BubbleTailAlignment.BottomLeft,
-            charDuration = 42.milliseconds,
             horizontalArrangement = Arrangement.Start,
             canAnimate,
         )

@@ -385,6 +385,7 @@ class NewSagaViewModel
                 copy(
                     phase = NewSagaScreenPhase.Creation,
                     error = null,
+                    restoredPrompt = null,
                     focusedIndex = 0,
                     universeEchoes = emptyList(),
                     libraryBooks = emptyList(),
@@ -435,16 +436,34 @@ class NewSagaViewModel
 
                             is StreamingState.Error -> {
                                 if (!state.isFlowCancellation()) {
-                                    updateState {
-                                        copy(
-                                            error = genericErrorMessage(),
-                                            statusMessage = null,
-                                        )
+                                    if (append) {
+                                        updateState {
+                                            copy(
+                                                error = genericErrorMessage(),
+                                                statusMessage = null,
+                                            )
+                                        }
+                                    } else {
+                                        returnToIdea(prompt)
                                     }
                                 }
                             }
                         }
                     }.launchIn(viewModelScope)
+        }
+
+        /** The first request failed: back to the idea screen, with the text still there to send again. */
+        private fun returnToIdea(prompt: String) {
+            updateState {
+                copy(
+                    phase = NewSagaScreenPhase.Suggestions,
+                    isGenerating = false,
+                    statusMessage = null,
+                    error = genericErrorMessage(),
+                    restoredPrompt = prompt,
+                )
+            }
+            if (_uiState.value.universeEchoes.isEmpty()) requestInitialEchoes()
         }
 
         private suspend fun mergeBooks(
@@ -457,6 +476,11 @@ class NewSagaViewModel
                     val config = visualConfigService.getVisualConfig(normalized.draft.genre)
                     if (config != null) normalized to config else null
                 }
+            // An answer with no usable story is a failure too: the screen would stay blank.
+            if (!append && newBooks.isEmpty()) {
+                returnToIdea(lastUserPrompt)
+                return
+            }
             // Gson leaves an omitted field null despite the type, and a null welcome used to crash here.
             val welcomeMessage = (response.welcomeMessage as String?)?.ifBlank { null }
             updateState {

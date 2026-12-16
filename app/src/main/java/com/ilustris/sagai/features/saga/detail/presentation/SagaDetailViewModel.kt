@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.ilustris.sagai.features.act.data.usecase.ActUseCase
 import javax.inject.Inject
+import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 
 @HiltViewModel
@@ -43,6 +45,7 @@ class SagaDetailViewModel
         private val sagaImmersiveSession: SagaImmersiveSession,
         private val stringResourceHelper: StringResourceHelper,
         private val reviewGenerationCoordinator: ReviewGenerationCoordinator,
+        private val actUseCase: ActUseCase,
     ) : ViewModel() {
         private val _state = MutableStateFlow<State>(State.Success(Unit))
         val state: StateFlow<State> = _state.asStateFlow()
@@ -134,7 +137,22 @@ class SagaDetailViewModel
 
         private var fetchJob: kotlinx.coroutines.Job? = null
 
+        // One repair attempt per saga per process: a failed attempt is not retried until the app restarts.
+        private val titleRepairAttempted = mutableSetOf<Int>()
+
+        private fun repairBlankActTitlesOnce(sagaId: Int) {
+            if (!titleRepairAttempted.add(sagaId)) return
+            viewModelScope.launch(Dispatchers.IO) {
+                actUseCase.repairBlankActTitles(sagaId).also {
+                    Timber.tag("ActTitleRepair").d("saga $sagaId repair result: $it")
+                }
+            }
+        }
+
         fun fetchSagaDetails(sagaId: Int) {
+            // Before the early return: this ViewModel is activity-scoped, so a saga already
+            // loaded in this process would otherwise never reach the repair.
+            repairBlankActTitlesOnce(sagaId)
             if (sagaResume.value?.saga?.id == sagaId) {
                 return
             }

@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import com.ilustris.sagai.core.services.model.MascotExpression
+import com.ilustris.sagai.features.saga.chat.data.model.MascotExpression
 import com.ilustris.sagai.ui.theme.rememberReduceMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

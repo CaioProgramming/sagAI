@@ -38,6 +38,9 @@ import com.ilustris.sagai.ui.theme.glassLight
 import com.ilustris.sagai.ui.theme.sagaShape
 import com.ilustris.sagai.ui.theme.themePainter
 
+/** A [glassSurface] with nothing showing through, for text that sits over the chat messages. */
+internal const val SOLID_GLASS_ALPHA = 1f
+
 /**
  * Dark glass lit by [tint], the way iOS lights a glass control: a translucent base with the
  * [glassLight] on top, so the color is never a fill, only light caught by the edges. [baseAlpha] is
@@ -137,6 +140,7 @@ internal fun GlassChip(
     text: AnnotatedString,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    baseAlpha: Float = 0.5f,
 ) {
     Row(
         modifier =
@@ -145,6 +149,7 @@ internal fun GlassChip(
                     RoundedCornerShape(14.dp),
                     MaterialTheme.colorScheme.primary,
                     strength = { 0.75f },
+                    baseAlpha = baseAlpha,
                 )
                 .clickable(onClick = onClick)
                 .padding(8.dp),

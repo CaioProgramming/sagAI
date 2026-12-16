@@ -10,7 +10,6 @@ import com.ilustris.sagai.features.saga.chat.data.model.GeneratedReply
 import com.ilustris.sagai.features.saga.chat.data.model.Message
 import com.ilustris.sagai.features.saga.chat.data.model.MessageContent
 import com.ilustris.sagai.features.saga.chat.data.model.SceneSummary
-import com.ilustris.sagai.features.saga.chat.data.model.TypoFix
 import kotlinx.coroutines.flow.Flow
 
 interface MessageUseCase {
@@ -51,10 +50,7 @@ interface MessageUseCase {
 
     fun isInDebugMode(): Boolean
 
-    suspend fun checkMessageTypo(
-        saga: SagaMetadata,
-        message: String,
-    ): RequestResult<TypoFix?>
+
 
     /**
      * Reactions and the notification hook for a turn that is already persisted and on screen.

@@ -13,7 +13,7 @@ import kotlin.math.sin
  * top, and every valley between them has a rounded corner — that is what makes the spikes read as
  * growing out of the head. Units are the head's half-width (`1f`), eye level is `y = 0`, y grows down.
  *
- * The valleys never move; only the tips sway, lift with [posture][com.ilustris.sagai.core.services.model.MascotExpression.posture]
+ * The valleys never move; only the tips sway, lift with [posture][com.ilustris.sagai.features.saga.chat.data.model.MascotExpression.posture]
  * and shift against the face, so the outline never tears open.
  */
 internal object DragonHead {

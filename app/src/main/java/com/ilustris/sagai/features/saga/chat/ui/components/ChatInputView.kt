@@ -13,7 +13,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,19 +81,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ilustris.sagai.R
 import com.ilustris.sagai.features.characters.data.model.Character
 import com.ilustris.sagai.features.characters.ui.CharacterAvatar
 import com.ilustris.sagai.features.characters.ui.components.buildSuggestionAnnotatedString
 import com.ilustris.sagai.features.characters.ui.components.transformTextWithContent
+import com.ilustris.sagai.features.characters.data.model.fullName
 import com.ilustris.sagai.features.home.data.model.SagaMetadata
 import com.ilustris.sagai.features.newsaga.data.model.Genre
 import com.ilustris.sagai.features.newsaga.ui.GlassChip
+import com.ilustris.sagai.features.newsaga.ui.SOLID_GLASS_ALPHA
 import com.ilustris.sagai.features.newsaga.ui.glassSurface
 import com.ilustris.sagai.features.saga.chat.data.model.SenderType
-import com.ilustris.sagai.features.saga.chat.data.model.TypoFix
-import com.ilustris.sagai.features.saga.chat.data.model.TypoStatus
 import com.ilustris.sagai.features.saga.chat.data.model.icon
 import com.ilustris.sagai.features.saga.chat.data.model.senderForTag
 import com.ilustris.sagai.features.saga.chat.data.model.title
@@ -114,9 +114,7 @@ private val ChatInputTextMaxHeight = 160.dp
 private val ChatInputCell = 48.dp
 private val ChatInputControlSize = 36.dp
 private const val SUGGESTION_WIDTH_FRACTION = 0.66f
-
-/** Solid, unlike the other glass: what the player types has to stay readable over the messages scrolling behind it. */
-private const val ChatInputGlassAlpha = 1f
+private val MentionNameMaxWidth = 200.dp
 
 /** The character count ring stays hidden until the message is this close to the limit. */
 private const val COUNTER_VISIBLE_FROM = 0.8f
@@ -182,7 +180,7 @@ private fun isIndexInsideTagMarkup(
     return close == -1 || index <= close
 }
 
-private fun detectQueryType(
+internal fun detectQueryType(
     text: String,
     cursorPosition: Int,
     characters: List<Character>,
@@ -203,7 +201,7 @@ private fun detectQueryType(
             val filtered =
                 characters.filter { character ->
                     character.name.isNotBlank() &&
-                        (query.isEmpty() || character.name.contains(query, ignoreCase = true))
+                        (query.isEmpty() || character.fullName().contains(query, ignoreCase = true))
                 }
             if (filtered.isNotEmpty()) ItemsType.Characters(filtered, query) else null
         }
@@ -281,7 +279,6 @@ fun ChatInputView(
     modifier: Modifier = Modifier,
     inputField: TextFieldValue,
     @Suppress("UNUSED_PARAMETER") sendType: SenderType,
-    typoFix: TypoFix?,
     selectedCharacter: Character? = null,
     isSendingPending: Boolean = false,
     @Suppress("UNUSED_PARAMETER") sendingProgress: Float = 0f,
@@ -502,7 +499,7 @@ fun ChatInputView(
                             inputShape,
                             resolvedColor,
                             strength = { breathing?.value ?: 1f },
-                            baseAlpha = ChatInputGlassAlpha,
+                            baseAlpha = SOLID_GLASS_ALPHA,
                         ),
                     verticalAlignment = Alignment.Bottom,
                 ) {
@@ -665,49 +662,16 @@ fun ChatInputView(
                                     pixelation = 0f,
                                 )
                                 Text(
-                                    character.name,
+                                    character.fullName(),
                                     style = MaterialTheme.typography.labelSmall,
                                     textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                     fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                                     modifier = Modifier.padding(top = 8.dp),
                                 )
                             }
                         }
-                    }
-                }
-            }
-        }
-
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        typoFix?.let {
-            if (it.status != TypoStatus.OK) {
-                ModalBottomSheet(
-                    { sendMessage(true) },
-                    sheetState = sheet,
-                    containerColor = Color.Transparent,
-                ) {
-                    Column(
-                        Modifier
-                            .padding(16.dp)
-                            .background(MaterialTheme.colorScheme.surfaceContainer, inputShape)
-                            .padding(16.dp),
-                    ) {
-                        Text(it.friendlyMessage ?: "", modifier = Modifier.alpha(.4f))
-                        Text(
-                            it.suggestedText ?: "",
-                            style = MaterialTheme.typography.bodyLarge.copy(brush = genre.gradient()),
-                        )
-                        Button({
-                            it.suggestedText?.let { t ->
-                                onUpdateInput(
-                                    TextFieldValue(
-                                        t,
-                                        TextRange(t.length),
-                                    ),
-                                )
-                            }
-                            sendMessage(true)
-                        }) { Text(stringResource(R.string.chat_input_fix)) }
                     }
                 }
             }
@@ -754,12 +718,15 @@ private fun InputRail(
                                     innerPadding = 1.dp,
                                 )
                                 Text(
-                                    character.name,
+                                    character.fullName(),
                                     style =
                                         MaterialTheme.typography.labelSmall.copy(
-                                            color = col,
+                                            color = MaterialTheme.colorScheme.onBackground,
                                             fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                                         ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = MentionNameMaxWidth),
                                 )
                             }
                         }
@@ -776,9 +743,12 @@ private fun InputRail(
                                     wiki.title,
                                     style =
                                         MaterialTheme.typography.labelSmall.copy(
-                                            color = accent,
+                                            color = MaterialTheme.colorScheme.onBackground,
                                             fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                                         ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = MentionNameMaxWidth),
                                 )
                             }
                         }
@@ -800,6 +770,7 @@ private fun InputRail(
                             text = remember(suggestion.text) { buildSuggestionAnnotatedString(suggestion.text) },
                             onClick = { onSuggestionClick(suggestion) },
                             modifier = Modifier.widthIn(max = chipWidth),
+                            baseAlpha = SOLID_GLASS_ALPHA,
                         )
                     }
                 }
@@ -816,9 +787,7 @@ private fun MentionChip(
 ) {
     Row(
         Modifier
-            .border(1.dp, color.copy(alpha = .3f), CircleShape)
-            .background(color.copy(alpha = .1f), CircleShape)
-            .clip(CircleShape)
+            .glassSurface(CircleShape, color, baseAlpha = SOLID_GLASS_ALPHA)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -64,16 +64,6 @@ data class NewSagaRefineDraftArgs(
     val genreName: String,
 )
 
-data class CreationAssistArgs(
-    val companionPersona: String,
-    val conversationalStyle: String,
-    val flowPageName: String,
-    val genreName: String,
-    val sagaDraft: String,
-    val characterInfo: String,
-    val flowSpecificObjectives: String,
-)
-
 data class AgenticWelcomeArgs(
     val availableGenres: String,
 )
@@ -81,13 +71,6 @@ data class AgenticWelcomeArgs(
 data class SagaIdeationArgs(
     val userPrompt: String,
     val themes: String,
-)
-
-data class CharacterIdeationArgs(
-    val sagaName: String,
-    val sagaDescription: String,
-    val userPrompt: String,
-    val themeStyle: String,
 )
 
 data class SacredBindingArgs(
@@ -108,7 +91,6 @@ data class CosmicLibraryArgs(
 @Suppress("ktlint:standard:max-line-length")
 object NewSagaPrompts {
     const val CONVERSATIONAL_SAGA_REPLY_BLUEPRINT = "conversational_saga_reply_blueprint"
-    const val CREATION_FLOW_ASSIST_BLUEPRINT = "creation_flow_assist_blueprint"
     const val CREATION_INTRO_BLUEPRINT = "creation_intro_blueprint"
     const val GENRE_ADAPTATION_BLUEPRINT = "genre_adaptation_blueprint"
     const val GENRE_SUGGESTIONS_BLUEPRINT = "genre_suggestions_blueprint"
@@ -118,7 +100,6 @@ object NewSagaPrompts {
 
     // Agentic Flow Blueprints
     const val AGENTIC_WELCOME_BLUEPRINT = "agentic_welcome_blueprint"
-    const val CHARACTER_IDEATION_BLUEPRINT = "character_ideation_blueprint"
     const val CHARACTER_IDEATION_PROCESS = "character_task"
     const val SAAGA_IDEATION_PROCESS = "ideation_task"
     const val COSMIC_LIBRARY_BLUEPRINT = "cosmic_library_blueprint"

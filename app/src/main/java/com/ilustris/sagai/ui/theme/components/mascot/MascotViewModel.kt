@@ -3,7 +3,7 @@ package com.ilustris.sagai.ui.theme.components.mascot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ilustris.sagai.core.services.MascotExpressionService
-import com.ilustris.sagai.core.services.model.MascotExpression
+import com.ilustris.sagai.features.saga.chat.data.model.MascotExpression
 import com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow

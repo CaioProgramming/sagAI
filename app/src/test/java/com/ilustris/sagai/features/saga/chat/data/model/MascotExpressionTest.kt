@@ -1,8 +1,7 @@
-package com.ilustris.sagai.core.services.model
+package com.ilustris.sagai.features.saga.chat.data.model
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import com.ilustris.sagai.features.saga.chat.data.model.EmotionalTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
